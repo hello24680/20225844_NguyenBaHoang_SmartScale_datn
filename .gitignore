@@ -94,6 +94,14 @@ docs/.vuepress/dist/
 prisma/migrations/**/*.sql
 !prisma/migrations/**/*_migration.sql
 
+# ===== Per-user local files =====
+.claude/
+CLAUDE.md
+CLAUDE-REVIEW.md
+
+# ===== Internal notes / drafts (không push) =====
+docs/review/
+
 # Keep these files
 !.gitignore
 !.gitkeep
