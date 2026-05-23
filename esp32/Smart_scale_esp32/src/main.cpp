@@ -4,7 +4,7 @@
  * =====================================================================
  * Features:
  * - HX711 Load Cell for weight measurement
- * - OLED SSD1306 Display (128x64)
+ * - OLED Display 128x64 (SH1106 1.3" or SSD1306 0.96", selectable in constants.h)
  * - Simple weighing process: confirm -> tare countdown -> weigh -> display
  * 
  * Process:
@@ -19,8 +19,15 @@
 #include "constants.h"
 #include "scale_sensor.h"
 #include "oled_display.h"
-#include "wifi_config.h"
-#include "mqtt_client.h"
+
+// Set to 0 to disable WiFi / MQTT / web server (hardware bring-up mode)
+// Set to 1 for full system (network + cloud + web UI)
+#define ENABLE_NETWORK 0
+
+#if ENABLE_NETWORK
+  #include "wifi_config.h"
+  #include "mqtt_client.h"
+#endif
 
 // =====================================================================
 // STATE MACHINE FOR NON-BLOCKING WEIGHING
@@ -40,6 +47,7 @@ unsigned long state_start_time = 0;
 int countdown_value = 0;
 float last_weight = 0.0f;
 bool weighing_in_progress = false;
+bool raw_debug_active = false;
 
 // =====================================================================
 // FUNCTION DECLARATIONS
@@ -79,6 +87,7 @@ void setup() {
     while (1) { delay(1000); }
   }
 
+#if ENABLE_NETWORK
   // Initialize WiFi Configuration (Non-blocking with web interface)
   oled_show_message("WiFi Setup...");
   if (!wifi_config_init()) {
@@ -101,17 +110,23 @@ void setup() {
   } else {
     Serial.println("[MQTT] MQTT connection failed, will retry...");
   }
+#else
+  Serial.println("[Mode] HARDWARE TEST MODE — network/MQTT/web disabled");
+#endif
 
   Serial.println("=======================================");
   Serial.println("System Ready!");
   Serial.println("=======================================\n");
   Serial.println("Commands:");
   Serial.println("  'w' or Enter - Start weighing");
+  Serial.println("  'r'          - Toggle continuous raw read (debug)");
+#if ENABLE_NETWORK
   Serial.println("  'q'          - WiFi configuration");
   Serial.println("  'c'          - Toggle Captive Portal");
   Serial.println("---------------------------------------");
   Serial.print("Web Interface: http://");
   Serial.println(wifi_get_ip());
+#endif
   Serial.println("---------------------------------------\n");
 
   // Show ready message
@@ -125,20 +140,32 @@ void setup() {
 // MAIN LOOP (NON-BLOCKING)
 // =====================================================================
 void loop() {
+#if ENABLE_NETWORK
   // Monitor WiFi connection health (auto-fallback to AP if disconnected)
   wifi_check_connection();
-  
+
   // Process web server requests
   wifi_handle_weigh_server();
-  
+
   // Handle MQTT messages (only if WiFi is connected)
   if (wifi_is_connected()) {
     mqtt_loop();
   }
-  
+#endif
+
   // Handle serial commands (non-blocking)
   handle_serial_input();
-  
+
+  // Continuous raw read for hardware debug (when toggled with 'r')
+  if (raw_debug_active && current_state == IDLE) {
+    static unsigned long last_raw_print = 0;
+    if (millis() - last_raw_print > 200) {
+      last_raw_print = millis();
+      long raw = scale_read_raw();
+      Serial.printf("[Raw] %ld\n", raw);
+    }
+  }
+
   // Process weighing state machine
   process_state_machine();
   
@@ -182,6 +209,13 @@ void handle_serial_input() {
     if (cmd == 'w' || cmd == 'W' || cmd == '\n' || cmd == '\r') {
       start_weighing();
     }
+    // 'r' - Toggle continuous raw debug stream
+    else if (cmd == 'r' || cmd == 'R') {
+      extern bool raw_debug_active;
+      raw_debug_active = !raw_debug_active;
+      Serial.printf("[Debug] Continuous raw read: %s\n", raw_debug_active ? "ON" : "OFF");
+    }
+#if ENABLE_NETWORK
     // 'q' - WiFi configuration
     else if (cmd == 'q' || cmd == 'Q') {
       Serial.println("\n[System] Opening WiFi Configuration...");
@@ -191,6 +225,7 @@ void handle_serial_input() {
     else if (cmd == 'c' || cmd == 'C') {
       wifi_toggle_captive_portal();
     }
+#endif
   }
 }
 
@@ -289,10 +324,11 @@ void process_state_machine() {
     case COMPLETE:
       // Display result for 5 seconds
       if (elapsed >= 5000) {
-        // Publish weight to BOTH FE (real-time) and BE (database)
-        mqtt_publish_weight_to_fe(last_weight, "stable");
-        mqtt_publish_weight_to_be(last_weight, "stable");
-        
+#if ENABLE_NETWORK
+        // Publish weight lên scale_v1/{deviceId}/data (cả FE & BE đều đọc qua wildcard)
+        mqtt_publish_weight(last_weight, "stable");
+#endif
+
         // Return to idle
         current_state = IDLE;
         weighing_in_progress = false;

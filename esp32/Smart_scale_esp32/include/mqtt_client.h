@@ -1,8 +1,9 @@
 /*
  * MQTT Client Module
- * Dual-topic architecture:
- * - FE real-time: scale/fe/command (sub), scale/fe/data (pub), scale/fe/response (pub)
- * - BE database: scale/{deviceId}/data (pub), scale/{deviceId}/config (pub)
+ *
+ * Topic contract:
+ *   device --> broker : scale_v1/{deviceId}/data  (weight + config_ack, dispatched by "type")
+ *   broker --> device : scale_v1/{deviceId}/cmd
  */
 
 #ifndef MQTT_CLIENT_H
@@ -15,8 +16,7 @@
 bool mqtt_init();
 bool mqtt_connect();
 void mqtt_loop();
-void mqtt_publish_weight_to_fe(float weight, const char* weightStatus);
-void mqtt_publish_weight_to_be(float weight, const char* weightStatus);
+void mqtt_publish_weight(float weight, const char* weightStatus);
 void mqtt_publish_config_response(bool success, const char* message);
 void mqtt_publish_wifi_response(bool success, const char* message, const char* ssid);
 void mqtt_publish_config_to_be();

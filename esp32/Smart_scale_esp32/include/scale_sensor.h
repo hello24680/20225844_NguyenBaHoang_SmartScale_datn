@@ -22,4 +22,7 @@ void scale_tare();
 // Get current weight reading
 float scale_get_weight();
 
+// Read raw ADC once (no averaging) — for hardware debug
+long scale_read_raw();
+
 #endif // SCALE_SENSOR_H

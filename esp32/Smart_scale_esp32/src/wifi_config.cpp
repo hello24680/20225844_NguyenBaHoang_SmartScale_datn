@@ -487,27 +487,29 @@ bool wifi_config_init() {
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
     delay(1000); // Give LWIP time to cleanup
-    
-    // No saved WiFi or connection failed or BOOT pressed
-    // Setup Captive Portal BEFORE starting AP
-    Serial.println("[WiFi] Starting Captive Portal...");
-    setup_captive_portal();
-    
-    // Start WiFi configuration with AP mode
-    // Note: This will block, but we need to process DNS requests
-    // We'll need to modify the approach
-    
+
     Serial.println("[WiFi] Starting Access Point mode...");
-    Serial.println("[WiFi] Captive Portal is ACTIVE!");
-    Serial.println("[WiFi] Connect to 'ESP32-SmartScale' and browser will auto-open!\n");
-    
-    // Instead of calling wifi_handler->setup() which blocks,
-    // we'll handle the AP mode ourselves with captive portal support
+
+    // Bring up AP FIRST so the lwip netif exists before the DNS server
+    // tries to bind a UDP socket. Starting DNSServer with WiFi OFF causes
+    // `assert failed: tcpip_send_msg_wait_sem ... (Invalid mbox)`.
     WiFi.mode(WIFI_AP_STA);
-    WiFi.softAP("ESP32-SmartScale", "12345678");
-    
+    if (!WiFi.softAP("ESP32-SmartScale", "12345678")) {
+        Serial.println("[WiFi] ERROR: softAP() failed!");
+        delay(2000);
+        ESP.restart();
+    }
+    delay(200); // let the AP netif fully come up
+
     Serial.print("[WiFi] AP IP: ");
     Serial.println(WiFi.softAPIP());
+
+    // Now it's safe to start the captive portal (DNS server)
+    Serial.println("[WiFi] Starting Captive Portal...");
+    setup_captive_portal();
+
+    Serial.println("[WiFi] Captive Portal is ACTIVE!");
+    Serial.println("[WiFi] Connect to 'ESP32-SmartScale' and browser will auto-open!\n");
     
     // Now we need to keep processing captive portal requests
     // while waiting for WiFi configuration

@@ -6,8 +6,8 @@
 
 #include "oled_display.h"
 
-// Global display object
-static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+// Global display object (OledDisplay = SH1106G or SSD1306, see oled_display.h)
+static OledDisplay display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 static bool initialized = false;
 
 /**
@@ -21,7 +21,12 @@ bool oled_init() {
   Serial.println("[OLED] I2C initialized");
 
   // Initialize display
+  // SH1106 and SSD1306 have different begin() signatures.
+#ifdef USE_SH1106
+  if (!display.begin(OLED_ADDRESS, true)) {
+#else
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) {
+#endif
     Serial.println("[OLED] ERROR: Display not found!");
     Serial.print("[OLED] Check I2C address (current: 0x");
     Serial.print(OLED_ADDRESS, HEX);
@@ -47,7 +52,7 @@ void oled_show_splash() {
 
   display.clearDisplay();
   display.setTextSize(3);
-  display.setTextColor(SSD1306_WHITE);
+  display.setTextColor(OLED_WHITE);
   display.setCursor(10, 15);
   display.println("SMART");
   display.setCursor(10, 40);
@@ -65,7 +70,7 @@ void oled_show_countdown(int seconds) {
   
   // Title
   display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  display.setTextColor(OLED_WHITE);
   display.setCursor(0, 5);
   display.println("Clear scale now!");
   
@@ -87,7 +92,7 @@ void oled_show_weight(float weight) {
   
   // Title
   display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  display.setTextColor(OLED_WHITE);
   display.setCursor(0, 0);
   display.println("Weight:");
   
@@ -121,7 +126,7 @@ void oled_show_message(const char* message) {
 
   display.clearDisplay();
   display.setTextSize(2);
-  display.setTextColor(SSD1306_WHITE);
+  display.setTextColor(OLED_WHITE);
   
   // Center the message
   int16_t x1, y1;

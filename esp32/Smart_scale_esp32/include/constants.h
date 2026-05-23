@@ -10,13 +10,27 @@
 #define CONSTANTS_H
 
 // ===== HX711 LOAD CELL PINS =====
-#define HX711_DOUT_PIN      16      // Data pin from HX711
-#define HX711_SCK_PIN       4       // Clock pin to HX711
+// Hardware schematic (ESP32-WROOM-32):
+//   DT       -> GPIO 25
+//   SCK      -> GPIO 26
+//   PW_HX711 -> GPIO 4  (HIGH = power on HX711, LOW = sleep)
+//
+// Note: GPIO 5 is a strapping pin (affects SDIO boot mode) so the power-enable
+// line uses GPIO 4 instead. HX711 + 4 loadcells draw ~5 mA, well under the
+// 20 mA per-pin ESP32 limit.
+#define HX711_DOUT_PIN      25      // Data pin from HX711
+#define HX711_SCK_PIN       26      // Clock pin to HX711
+#define HX711_PWR_PIN       4       // Power-enable pin (HIGH = on, LOW = sleep)
 
 // ===== OLED DISPLAY I2C =====
+// Driver select: 1.3" OLED ("1.3 OLED IIC") usually uses the SH1106 chip.
+// If the screen is blank/shifted/noisy with SH1106, comment this line out to
+// fall back to the SSD1306 driver (typical for 0.96" modules).
+#define USE_SH1106
+
 #define OLED_SDA_PIN        21      // I2C Data pin
 #define OLED_SCL_PIN        22      // I2C Clock pin
-#define OLED_ADDRESS        0x3C    // I2C address (try 0x3D if not working)
+#define OLED_ADDRESS        0x3C    // I2C address (0x78 8-bit = 0x3C 7-bit; try 0x3D if not working)
 #define OLED_RESET          -1      // Reset pin (-1 if not used)
 #define SCREEN_WIDTH        128     // OLED display width in pixels
 #define SCREEN_HEIGHT       64      // OLED display height in pixels
