@@ -2,7 +2,7 @@ import { apiClient } from './apiClient';
 
 // Get device info from BE
 const getInfo = async () => {
-    const data = await apiClient.get('/api/device');
+    const data = await apiClient.get('/api/v1/device');
     return {
         deviceId: data.deviceId,
         name: data.name,

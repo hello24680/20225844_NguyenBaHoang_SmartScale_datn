@@ -1,10 +1,11 @@
 /**
  * MQTT Configuration
- * Subscribe: scale/+/data (receive weight data from all devices)
- * Publish: scale/{deviceId}/command (send commands to specific device)
+ * Subscribe: scale_v1/+/data (data từ mọi thiết bị — weight + config_ack qua field "type")
+ * Publish:   scale_v1/{deviceId}/cmd (lệnh gửi tới thiết bị cụ thể)
  */
 
 const mqtt = require('mqtt');
+const { MQTT } = require('./constants');
 
 let mqttClient = null;
 
@@ -30,21 +31,12 @@ const initMQTT = () => {
   mqttClient.on('connect', () => {
     console.log('[MQTT] Connected');
     
-    // Subscribe to all devices data topic using wildcard
-    mqttClient.subscribe('scale/+/data', (err) => {
+    // Subscribe data topic (gồm cả weight và config_ack, phân biệt qua field "type")
+    mqttClient.subscribe(MQTT.dataSub, (err) => {
       if (err) {
         console.error('[MQTT] Subscribe error:', err);
       } else {
-        console.log('[MQTT] Subscribed: scale/+/data');
-      }
-    });
-
-    // Subscribe to all devices config updates
-    mqttClient.subscribe('scale/+/config', (err) => {
-      if (err) {
-        console.error('[MQTT] Subscribe error:', err);
-      } else {
-        console.log('[MQTT] Subscribed: scale/+/config');
+        console.log(`[MQTT] Subscribed: ${MQTT.dataSub}`);
       }
     });
   });
@@ -79,7 +71,7 @@ const publishCommand = (deviceId, command) => {
       return reject(new Error('MQTT not initialized'));
     }
 
-    const topic = `scale/${deviceId}/command`;
+    const topic = MQTT.cmdTopic(deviceId);
     const payload = JSON.stringify(command);
     
     mqttClient.publish(topic, payload, (error) => {
@@ -106,7 +98,7 @@ const onMessage = (callback) => {
 const close = () => {
   if (mqttClient) {
     mqttClient.end();
-    console.log('🔌 MQTT connection closed');
+    console.log('[MQTT] Connection closed');
   }
 };
 

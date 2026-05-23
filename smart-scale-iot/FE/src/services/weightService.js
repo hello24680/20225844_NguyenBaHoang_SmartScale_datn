@@ -2,7 +2,7 @@ import { apiClient } from './apiClient';
 
 // Get latest weight from BE
 const getLatest = async () => {
-    const data = await apiClient.get('/api/weights/latest');
+    const data = await apiClient.get('/api/v1/weights/latest');
     return {
         id: data.id,
         weight: parseFloat(data.weight),
@@ -13,7 +13,7 @@ const getLatest = async () => {
 
 // Get weight history from BE (50 latest records)
 const getHistory = async () => {
-    const dataList = await apiClient.get('/api/weights');
+    const dataList = await apiClient.get('/api/v1/weights');
     return dataList.map(item => ({
         id: item.id,
         weight: parseFloat(item.weight),
@@ -24,7 +24,7 @@ const getHistory = async () => {
 
 // Delete weight record by ID
 const deleteWeight = async (id) => {
-    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/weights/${id}`, {
+    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/v1/weights/${id}`, {
         method: 'DELETE',
     });
     

@@ -1,35 +1,44 @@
 /**
- * MQTT Service - Kết nối và xử lý MQTT messages
- * Functional style - No OOP
+ * MQTT Service - functional, no OOP.
+ *
+ * Topic contract:
+ *   device --> broker : scale_v1/{deviceId}/data  (FE subscribes scale_v1/# to read all)
+ *   broker --> device : scale_v1/{deviceId}/cmd
+ *
+ * Data packets are dispatched by the "type" field:
+ *   - "weight"      real-time weight update
+ *   - "config_ack"  reply to update_config command
+ *   - "wifi_ack"    reply to update_wifi command
+ *   - "config_data" config snapshot (consumed by BE worker, not displayed)
  */
 
 import mqtt from 'mqtt';
 
-// MQTT Configuration from environment variables
 const MQTT_CONFIG = {
   broker: import.meta.env.VITE_MQTT_BROKER || 'ws://broker.hivemq.com:8000/mqtt',
-  topics: {
-    feCommand: 'scale/fe/command',
-    feData: 'scale/fe/data',
-    feResponse: 'scale/fe/response'
-  },
+  subscribeAll: 'scale_v1/#',
   options: {
     clientId: `scale_fe_${Math.random().toString(16).slice(2, 8)}`,
     clean: true,
-    reconnectPeriod: 10000, // Reconnect every 10 seconds (not 5)
-    keepalive: 30, // Send ping every 30 seconds (more frequent)
-    connectTimeout: 30000 // 30 second connection timeout
+    reconnectPeriod: 10000,
+    keepalive: 30,
+    connectTimeout: 30000
   }
 };
 
-// Global client instance
 let mqttClient = null;
 let weightCallback = null;
 let configResponseCallback = null;
+let activeDeviceId = null; // set qua setActiveDeviceId() sau khi FE biết deviceId từ /api/v1/device
 
-/**
- * Kết nối đến MQTT broker
- */
+const dataTopicRegex = /^scale_v1\/[^/]+\/data$/;
+const cmdTopic = (deviceId) => `scale_v1/${deviceId}/cmd`;
+
+export const setActiveDeviceId = (deviceId) => {
+  activeDeviceId = deviceId;
+  console.log('[MQTT] Active deviceId set to:', deviceId);
+};
+
 export const connectMqtt = () => {
   return new Promise((resolve, reject) => {
     if (mqttClient?.connected) {
@@ -43,22 +52,12 @@ export const connectMqtt = () => {
 
     mqttClient.on('connect', () => {
       console.log('[MQTT] Connected successfully');
-      
-      // Subscribe to FE data topic for real-time weight
-      mqttClient.subscribe(MQTT_CONFIG.topics.feData, (err) => {
-        if (err) {
-          console.error('[MQTT] Subscribe error:', err);
-        } else {
-          console.log('[MQTT] Subscribed to:', MQTT_CONFIG.topics.feData);
-        }
-      });
 
-      // Subscribe to FE response topic for config updates
-      mqttClient.subscribe(MQTT_CONFIG.topics.feResponse, (err) => {
+      mqttClient.subscribe(MQTT_CONFIG.subscribeAll, (err) => {
         if (err) {
           console.error('[MQTT] Subscribe error:', err);
         } else {
-          console.log('[MQTT] Subscribed to:', MQTT_CONFIG.topics.feResponse);
+          console.log('[MQTT] Subscribed to:', MQTT_CONFIG.subscribeAll);
         }
       });
 
@@ -71,151 +70,77 @@ export const connectMqtt = () => {
     });
 
     mqttClient.on('message', handleMessage);
-
-    mqttClient.on('reconnect', () => {
-      console.log('[MQTT] Reconnecting...');
-    });
-
-    mqttClient.on('offline', () => {
-      console.log('[MQTT] Client offline');
-    });
+    mqttClient.on('reconnect', () => console.log('[MQTT] Reconnecting...'));
+    mqttClient.on('offline', () => console.log('[MQTT] Client offline'));
   });
 };
 
-/**
- * Xử lý message nhận được
- */
 const handleMessage = (topic, payload) => {
-  console.log('[MQTT] Received message:', topic);
-  
-  if (topic === MQTT_CONFIG.topics.feData) {
-    try {
-      const data = JSON.parse(payload.toString());
-      console.log('[MQTT] Weight data:', data);
-      
-      if (weightCallback) {
-        weightCallback(data);
-      }
-    } catch (err) {
-      console.error('[MQTT] Parse error:', err);
-    }
+  if (!dataTopicRegex.test(topic)) return;
+
+  let data;
+  try {
+    data = JSON.parse(payload.toString());
+  } catch (err) {
+    console.error('[MQTT] Parse error:', err);
+    return;
   }
-  
-  if (topic === MQTT_CONFIG.topics.feResponse) {
-    try {
-      const data = JSON.parse(payload.toString());
-      console.log('[MQTT] Config response:', data);
-      
-      if (configResponseCallback) {
-        configResponseCallback(data);
-      }
-    } catch (err) {
-      console.error('[MQTT] Parse error:', err);
-    }
+
+  // Backward compat: packet không có "type" mà có "weight" coi là weight
+  const type = data.type || (data.weight !== undefined ? 'weight' : null);
+
+  if (type === 'weight') {
+    if (weightCallback) weightCallback(data);
+  } else if (type === 'config_ack' || type === 'wifi_ack') {
+    if (configResponseCallback) configResponseCallback(data);
   }
+  // config_data: bỏ qua, BE worker xử lý
 };
 
-/**
- * Gửi lệnh cân đến ESP32
- */
-export const sendWeighCommand = () => {
+const publishCmd = (action, extra = {}, qos = 0) => {
   if (!mqttClient?.connected) {
     console.error('[MQTT] Not connected');
     return false;
   }
+  if (!activeDeviceId) {
+    console.error('[MQTT] No active deviceId — gọi setActiveDeviceId() trước');
+    return false;
+  }
 
-  const command = { action: 'weigh' };
-  const payload = JSON.stringify(command);
-  
-  mqttClient.publish(MQTT_CONFIG.topics.feCommand, payload, { qos: 0 }, (err) => {
-    if (err) {
-      console.error('[MQTT] Publish error:', err);
-    } else {
-      console.log('[MQTT] Command sent:', command);
-    }
+  const topic = cmdTopic(activeDeviceId);
+  const payload = JSON.stringify({ action, ...extra });
+
+  mqttClient.publish(topic, payload, { qos }, (err) => {
+    if (err) console.error('[MQTT] Publish error:', err);
+    else console.log(`[MQTT] >>> ${topic}:`, payload);
   });
 
   return true;
 };
 
-/**
- * Gửi lệnh cập nhật config (name, caliFactor, offset) đến ESP32
- */
-export const sendConfigUpdate = (config) => {
-  if (!mqttClient?.connected) {
-    console.error('[MQTT] Not connected');
-    return false;
-  }
+export const sendWeighCommand = () => publishCmd('weigh', {}, 0);
 
-  const command = {
-    action: 'update_config',
-    name: config.name,
-    caliFactor: parseFloat(config.caliFactor),
-    offset: parseInt(config.offset)
-  };
-  const payload = JSON.stringify(command);
-  
-  mqttClient.publish(MQTT_CONFIG.topics.feCommand, payload, { qos: 1 }, (err) => {
-    if (err) {
-      console.error('[MQTT] Publish error:', err);
-    } else {
-      console.log('[MQTT] Config update sent:', command);
-    }
-  });
+export const sendConfigUpdate = (config) => publishCmd('update_config', {
+  name: config.name,
+  caliFactor: parseFloat(config.caliFactor),
+  offset: parseInt(config.offset)
+}, 1);
 
-  return true;
-};
+export const sendWifiUpdate = (wifi) => publishCmd('update_wifi', {
+  ssid: wifi.ssid,
+  password: wifi.password
+}, 1);
 
-/**
- * Gửi lệnh cập nhật WiFi (ssid, password) đến ESP32
- */
-export const sendWifiUpdate = (wifi) => {
-  if (!mqttClient?.connected) {
-    console.error('[MQTT] Not connected');
-    return false;
-  }
-
-  const command = {
-    action: 'update_wifi',
-    ssid: wifi.ssid,
-    password: wifi.password
-  };
-  const payload = JSON.stringify(command);
-  
-  mqttClient.publish(MQTT_CONFIG.topics.feCommand, payload, { qos: 1 }, (err) => {
-    if (err) {
-      console.error('[MQTT] Publish error:', err);
-    } else {
-      console.log('[MQTT] WiFi update sent:', command);
-    }
-  });
-
-  return true;
-};
-
-/**
- * Subscribe weight updates
- */
 export const onWeightUpdate = (callback) => {
   weightCallback = callback;
-  return () => {
-    weightCallback = null;
-  };
+  return () => { weightCallback = null; };
 };
 
-/**
- * Subscribe config response updates
- */
 export const onConfigResponse = (callback) => {
   configResponseCallback = callback;
-  return () => {
-    configResponseCallback = null;
-  };
+  return () => { configResponseCallback = null; };
 };
 
-/**
- * Ngắt kết nối MQTT
- */
 export const disconnectMqtt = () => {
   if (mqttClient) {
     mqttClient.end();
@@ -224,9 +149,4 @@ export const disconnectMqtt = () => {
   }
 };
 
-/**
- * Kiểm tra trạng thái kết nối
- */
-export const isConnected = () => {
-  return mqttClient?.connected || false;
-};
+export const isConnected = () => mqttClient?.connected || false;

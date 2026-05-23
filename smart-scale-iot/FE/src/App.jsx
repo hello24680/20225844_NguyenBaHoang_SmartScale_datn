@@ -4,6 +4,7 @@ import { AppRoutes } from './routes';
 import { Sidebar } from './components/Sidebar';
 import { weightService } from './services/weightService';
 import { deviceService } from './services/deviceService';
+import { setActiveDeviceId } from './services/mqttService';
 import { ScaleStatus } from './constants/scaleConstants';
 import { transformMqttWeightData } from './utils/weightHandlers';
 
@@ -63,6 +64,7 @@ function App() {
       const deviceData = await deviceService.getInfo();
       console.log('[App] Loaded device info from BE:', deviceData);
       setDeviceInfo(deviceData);
+      if (deviceData?.deviceId) setActiveDeviceId(deviceData.deviceId);
     } catch (error) {
       console.error('[App] Error loading data from BE:', error);
     }

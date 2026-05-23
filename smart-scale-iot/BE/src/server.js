@@ -4,6 +4,7 @@ const cors = require('cors');
 const { prisma } = require('./config');
 const { initMQTT } = require('./config/mqtt');
 const { setupMQTTHandlers } = require('./libs/mqttHandler');
+const { API_PREFIX } = require('./config/constants');
 const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
 
@@ -24,15 +25,15 @@ app.get('/', (req, res) => {
     message: 'Smart Scale IoT Backend API - Demo Version',
     version: '1.0.0',
     endpoints: {
-      weights: '/api/weights',
-      latestWeight: '/api/weights/latest',
-      device: '/api/device',
+      weights: `${API_PREFIX}/weights`,
+      latestWeight: `${API_PREFIX}/weights/latest`,
+      device: `${API_PREFIX}/device`,
     },
   });
 });
 
 // API routes
-app.use('/api', routes);
+app.use(API_PREFIX, routes);
 
 // Error handler (must be last)
 app.use(errorHandler);
