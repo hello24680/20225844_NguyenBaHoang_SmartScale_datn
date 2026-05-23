@@ -1,10 +1,10 @@
 const userService = require('../services/userService');
 
-// GET /api/users/profile
+// GET /api/v1/users/profile  (req.user.id sẽ có sau khi cài auth middleware)
 const getProfile = async (req, res, next) => {
   try {
-    const user = await userService.getProfile();
-    
+    const user = await userService.getProfile(req.user?.id);
+
     res.json({
       success: true,
       data: user
@@ -14,11 +14,11 @@ const getProfile = async (req, res, next) => {
   }
 };
 
-// PUT /api/users/profile
+// PUT /api/v1/users/profile
 const updateProfile = async (req, res, next) => {
   try {
-    const updatedUser = await userService.updateProfile(req.body);
-    
+    const updatedUser = await userService.updateProfile(req.user?.id, req.body);
+
     res.json({
       success: true,
       data: updatedUser

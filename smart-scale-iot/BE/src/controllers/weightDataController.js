@@ -1,10 +1,12 @@
 const weightDataService = require('../services/weightDataService');
 
-// GET /api/weights - Get weight list (50 latest records)
+// GET /api/v1/weights?limit=&offset=  (TODO: filter theo userId từ JWT khi có auth)
 const getWeights = async (req, res, next) => {
   try {
-    const weightDataList = await weightDataService.getWeights(50);
-    
+    const limit = parseInt(req.query.limit) || 50;
+    const offset = parseInt(req.query.offset) || 0;
+    const weightDataList = await weightDataService.getWeights({ limit, offset });
+
     res.json({
       success: true,
       data: weightDataList,
