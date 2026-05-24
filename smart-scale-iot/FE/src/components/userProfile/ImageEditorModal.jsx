@@ -6,7 +6,7 @@ export const ImageEditorModal = ({ isOpen, tempImageUrls, setTempImageUrls, onSa
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-white dark:bg-[#111618] rounded-xl shadow-2xl border border-gray-200 dark:border-gray-800 w-full max-w-md mx-4 p-6">
+      <div className="bg-white dark:bg-[#111618] rounded-xl shadow-2xl border border-gray-200 dark:border-gray-800 w-full max-w-md mx-4 p-4 sm:p-6">
         <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Change Profile Photos</h3>
         
         <div className="space-y-4">

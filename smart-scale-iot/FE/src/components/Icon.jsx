@@ -10,7 +10,8 @@ import {
   Lock,
   UserPlus,
   LogOut,
-  Loader2
+  Loader2,
+  Menu
 } from 'lucide-react';
 
 const iconMap = {
@@ -26,6 +27,7 @@ const iconMap = {
   user_plus: UserPlus,
   logout: LogOut,
   loader: Loader2,
+  menu: Menu,
 };
 
 export const Icon = ({ name, className = "", size = 20 }) => {

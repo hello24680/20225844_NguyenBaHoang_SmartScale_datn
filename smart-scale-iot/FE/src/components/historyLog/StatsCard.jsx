@@ -3,8 +3,8 @@ import { Icon } from '../Icon';
 
 export const StatsCard = ({ stats, unit, formatWeight }) => {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-      <div className="bg-white dark:bg-[#111618] p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
+      <div className="bg-white dark:bg-[#111618] p-4 sm:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-3 sm:gap-4">
         <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full text-blue-600 dark:text-blue-400">
           <Icon name="scale" className="text-2xl" />
         </div>
@@ -16,7 +16,7 @@ export const StatsCard = ({ stats, unit, formatWeight }) => {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-[#111618] p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-4">
+      <div className="bg-white dark:bg-[#111618] p-4 sm:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-3 sm:gap-4">
         <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-full text-green-600 dark:text-green-400">
           <Icon name="check_circle" className="text-2xl" />
         </div>
@@ -26,7 +26,7 @@ export const StatsCard = ({ stats, unit, formatWeight }) => {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-[#111618] p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-4">
+      <div className="bg-white dark:bg-[#111618] p-4 sm:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm flex items-center gap-3 sm:gap-4">
         <div className="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-full text-purple-600 dark:text-purple-400">
           <Icon name="vertical_align_top" className="text-2xl" />
         </div>

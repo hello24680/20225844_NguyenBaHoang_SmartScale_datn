@@ -181,8 +181,8 @@ export const DeviceSettings = () => {
           <div className="text-gray-500">Loading device information...</div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <SettingsSidebar 
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <SettingsSidebar
             SETTINGS_TABS={SETTINGS_TABS}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -190,7 +190,7 @@ export const DeviceSettings = () => {
             MOCK_DEVICE_INFO={MOCK_DEVICE_INFO}
           />
 
-          <div className="md:col-span-3">
+          <div className="lg:col-span-3">
             {activeTab === 'general' && (
               <GeneralTab 
                 deviceName={deviceName}

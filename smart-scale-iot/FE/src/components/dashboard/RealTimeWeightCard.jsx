@@ -17,15 +17,15 @@ export const RealTimeWeightCard = ({
   const isStable = status === ScaleStatus.STABLE;
 
   return (
-    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-6">
-      <div className="flex flex-col sm:flex-row gap-6">
+    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6">
+      <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
         <div className="flex-1">
           <p className="text-gray-500 dark:text-[#9cb0ba] text-sm font-medium">Current Weight</p>
           <div className="flex items-baseline gap-3 my-2">
-            <p className="text-gray-900 dark:text-white text-5xl font-bold tracking-tighter tabular-nums transition-all">
+            <p className="text-gray-900 dark:text-white text-4xl sm:text-5xl font-bold tracking-tighter tabular-nums transition-all">
               {formatWeight(displayWeight)}
             </p>
-            <p className="text-gray-500 dark:text-[#9cb0ba] text-2xl font-medium">{unit}</p>
+            <p className="text-gray-500 dark:text-[#9cb0ba] text-xl sm:text-2xl font-medium">{unit}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className={`size-2 rounded-full ${isStable ? 'bg-green-500' : 'bg-yellow-500'}`}></div>

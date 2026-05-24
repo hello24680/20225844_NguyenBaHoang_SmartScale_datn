@@ -3,7 +3,7 @@ import { Icon } from '../Icon';
 
 export const AboutCard = ({ userData, isEditing, setUserData }) => {
   return (
-    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-6">
+    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6">
       <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">About</h2>
       <div className="space-y-4">
          <div className="flex items-start gap-3 text-sm">

@@ -10,28 +10,28 @@ export const ProfileHeader = ({
   onOpenImageEditor 
 }) => {
   return (
-    <div className="relative mb-20">
-      <div 
-        className="h-48 w-full rounded-xl bg-cover bg-center"
+    <div className="relative mb-16 sm:mb-20">
+      <div
+        className="h-32 sm:h-40 lg:h-48 w-full rounded-xl bg-cover bg-center"
         style={{ backgroundImage: `url("${userData.coverUrl}")` }}
       >
         <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
       </div>
-      
-      <div className="absolute -bottom-16 left-8 flex items-end gap-6">
+
+      <div className="absolute -bottom-12 sm:-bottom-16 left-4 sm:left-8 flex items-end gap-3 sm:gap-6">
         <div className="relative">
-          <div 
-            className="size-32 rounded-full border-4 border-white dark:border-[#111618] bg-cover bg-center shadow-md"
+          <div
+            className="size-24 sm:size-32 rounded-full border-4 border-white dark:border-[#111618] bg-cover bg-center shadow-md"
             style={{ backgroundImage: `url("${userData.avatarUrl}")` }}
           ></div>
         </div>
         <div className="mb-2">
-           <h1 className="text-2xl font-bold text-gray-900 dark:text-white drop-shadow-sm sm:drop-shadow-none">{userData.name}</h1>
-           <p className="text-gray-600 dark:text-gray-400 font-medium">Member</p>
+           <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white drop-shadow-sm sm:drop-shadow-none">{userData.name}</h1>
+           <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 font-medium">Member</p>
         </div>
       </div>
-      
-      <div className="absolute top-4 right-4 flex gap-3">
+
+      <div className="absolute top-2 right-2 sm:top-4 sm:right-4 flex gap-2 sm:gap-3">
          {isEditing ? (
            <>
              <button 

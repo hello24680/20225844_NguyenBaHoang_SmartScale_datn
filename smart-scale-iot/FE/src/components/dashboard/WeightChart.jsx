@@ -21,7 +21,7 @@ export const WeightChart = ({ data, unit }) => {
   const isPositive = change >= 0;
 
   return (
-    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-6 h-full flex flex-col">
+    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6 h-full flex flex-col">
       {/* Header - Tiêu đề và thông tin thay đổi */}
       <div className="flex flex-wrap gap-4 mb-4">
         <div className="flex flex-1 flex-col gap-2 min-w-[288px]">

@@ -75,7 +75,7 @@ export const HistoryLog = ({ history = [], unit = 'kg', onDataChange }) => {
 
             <StatsCard stats={stats} unit={unit} formatWeight={formatWeight} />
 
-            <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col min-h-125">
+            <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col min-h-80 lg:min-h-125">
                 <SearchToolbar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
                 
                 <HistoryTable 

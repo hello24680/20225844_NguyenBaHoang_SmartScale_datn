@@ -12,7 +12,7 @@ import { ScaleStatus } from '../../constants/scaleConstants';
 export const HistoryTable = ({ records, unit }) => {
   const navigate = useNavigate();
   return (
-    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-6 flex flex-col h-full">
+    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6 flex flex-col h-full">
       <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Recent Weighing History</h3>
       
       {/* Table container với scrollbar */}
