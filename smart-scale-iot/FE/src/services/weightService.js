@@ -1,42 +1,30 @@
 import { apiClient } from './apiClient';
 
-// Get latest weight from BE
+// GET latest weight
 const getLatest = async () => {
-    const data = await apiClient.get('/api/v1/weights/latest');
-    return {
-        id: data.id,
-        weight: parseFloat(data.weight),
-        status: data.status,
-        timestamp: new Date(data.timestamp).getTime(),
-    };
+  const data = await apiClient.get('/api/v1/weights/latest');
+  return {
+    id: data.id,
+    weight: parseFloat(data.weight),
+    status: data.status,
+    timestamp: new Date(data.timestamp).getTime(),
+  };
 };
 
-// Get weight history from BE (50 latest records)
+// GET weight history (BE default limit=50; truyền limit/offset nếu cần phân trang sau)
 const getHistory = async () => {
-    const dataList = await apiClient.get('/api/v1/weights');
-    return dataList.map(item => ({
-        id: item.id,
-        weight: parseFloat(item.weight),
-        status: item.status,
-        timestamp: new Date(item.timestamp).getTime(),
-    }));
+  const dataList = await apiClient.get('/api/v1/weights');
+  return dataList.map(item => ({
+    id: item.id,
+    weight: parseFloat(item.weight),
+    status: item.status,
+    timestamp: new Date(item.timestamp).getTime(),
+  }));
 };
 
-// Delete weight record by ID
+// DELETE 1 record
 const deleteWeight = async (id) => {
-    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/v1/weights/${id}`, {
-        method: 'DELETE',
-    });
-    
-    if (!response.ok) {
-        throw new Error(`Failed to delete weight record: ${response.status}`);
-    }
-    
-    return await response.json();
+  return await apiClient.delete(`/api/v1/weights/${id}`);
 };
 
-export const weightService = {
-    getLatest,
-    getHistory,
-    deleteWeight
-};
+export const weightService = { getLatest, getHistory, deleteWeight };

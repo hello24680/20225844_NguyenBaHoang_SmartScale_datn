@@ -1,23 +1,45 @@
-// API Client for Backend communication
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import axios from 'axios';
 
-const handleResponse = async (response) => {
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+const instance = axios.create({ baseURL: BASE_URL });
+
+// Đính Bearer token vào mọi request nếu có trong localStorage
+instance.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// 401 → xoá token cục bộ; PrivateRoute sẽ redirect /login khi user state bị clear
+instance.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('token');
+    }
+    return Promise.reject(err);
   }
-  
-  const data = await response.json();
-  
-  if (!data.success) {
-    throw new Error(data.message || 'API request failed');
+);
+
+// Server trả { success, data, message }. Unwrap data hoặc throw message.
+const unwrap = (res) => {
+  if (!res.data?.success) {
+    throw new Error(res.data?.message || 'API request failed');
   }
-  
-  return data.data;
+  return res.data.data;
 };
 
 export const apiClient = {
-  get: async (endpoint) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`);
-    return handleResponse(response);
-  },
+  get:    (endpoint)        => instance.get(endpoint).then(unwrap),
+  post:   (endpoint, body)  => instance.post(endpoint, body).then(unwrap),
+  put:    (endpoint, body)  => instance.put(endpoint, body).then(unwrap),
+  delete: (endpoint)        => instance.delete(endpoint).then(unwrap),
 };
+
+export const setAuthToken = (token) => {
+  if (token) localStorage.setItem('token', token);
+  else localStorage.removeItem('token');
+};
+
+export const getAuthToken = () => localStorage.getItem('token');

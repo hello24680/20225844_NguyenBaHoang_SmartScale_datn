@@ -3,27 +3,29 @@ import { Dashboard } from '../pages/Dashboard';
 import { HistoryLog } from '../pages/HistoryLog';
 import { UserProfile } from '../pages/UserProfile';
 import { DeviceSettings } from '../pages/DeviceSettings';
+import { LoginPage } from '../pages/LoginPage';
+import { RegisterPage } from '../pages/RegisterPage';
+import { PrivateRoute } from '../components/PrivateRoute';
 
-/**
- * App Routes Configuration
- * Quản lý tất cả các routes của ứng dụng
- */
-export const AppRoutes = ({ 
-  currentRecord, 
-  chartData, 
-  deviceInfo, 
-  history, 
-  unit, 
+export const AppRoutes = ({
+  currentRecord,
+  chartData,
+  deviceInfo,
+  history,
+  unit,
   setUnit,
   onMqttWeightReceived,
   onDataChange
 }) => {
   return (
     <Routes>
-      {/* Dashboard Route */}
-      <Route 
-        path="/" 
-        element={
+      {/* Public */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
+      {/* Protected */}
+      <Route path="/" element={
+        <PrivateRoute>
           <Dashboard
             currentRecord={currentRecord}
             chartData={chartData}
@@ -33,43 +35,35 @@ export const AppRoutes = ({
             setUnit={setUnit}
             onMqttWeightReceived={onMqttWeightReceived}
           />
-        } 
-      />
+        </PrivateRoute>
+      } />
+      <Route path="/history" element={
+        <PrivateRoute>
+          <HistoryLog history={history} unit={unit} onDataChange={onDataChange} />
+        </PrivateRoute>
+      } />
+      <Route path="/profile" element={
+        <PrivateRoute><UserProfile /></PrivateRoute>
+      } />
+      <Route path="/settings" element={
+        <PrivateRoute><DeviceSettings /></PrivateRoute>
+      } />
 
-      {/* History Log Route */}
-      <Route 
-        path="/history" 
-        element={<HistoryLog history={history} unit={unit} onDataChange={onDataChange} />} 
-      />
+      {/* Placeholder */}
+      <Route path="/wellness" element={<PrivateRoute><ComingSoonPage page="Wellness Goals" /></PrivateRoute>} />
+      <Route path="/balance"  element={<PrivateRoute><ComingSoonPage page="Balance Analysis" /></PrivateRoute>} />
 
-      {/* User Profile Route */}
-      <Route path="/profile" element={<UserProfile />} />
-
-      {/* Device Settings Route */}
-      <Route path="/settings" element={<DeviceSettings />} />
-
-      {/* Placeholder routes cho tương lai */}
-      <Route path="/wellness" element={<ComingSoonPage page="Wellness Goals" />} />
-      <Route path="/balance" element={<ComingSoonPage page="Balance Analysis" />} />
-
-      {/* Catch all - redirect to dashboard */}
+      {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
 
-/**
- * Temporary placeholder component cho pages chưa được implement
- */
 const ComingSoonPage = ({ page }) => (
   <div className="flex items-center justify-center h-96 animate-in fade-in">
     <div className="text-center">
-      <p className="text-gray-900 dark:text-white text-lg font-semibold mb-2">
-        {page}
-      </p>
-      <p className="text-gray-500 dark:text-gray-400 text-sm">
-        This page will be implemented soon
-      </p>
+      <p className="text-gray-900 dark:text-white text-lg font-semibold mb-2">{page}</p>
+      <p className="text-gray-500 dark:text-gray-400 text-sm">This page will be implemented soon</p>
     </div>
   </div>
 );

@@ -14,7 +14,10 @@ const PORT = process.env.PORT || 3000;
 const app = express();
 
 // Middlewares
-app.use(cors());
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  credentials: false  // dùng Authorization header, không phải cookie
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
