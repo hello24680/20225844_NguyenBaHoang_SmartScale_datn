@@ -2,8 +2,6 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { prisma } = require('./config');
-const { initMQTT } = require('./config/mqtt');
-const { setupMQTTHandlers } = require('./libs/mqttHandler');
 const { API_PREFIX } = require('./config/constants');
 const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
@@ -57,11 +55,6 @@ const startServer = async () => {
   try {
     // Test database
     await testDatabaseConnection();
-
-    // Initialize MQTT
-    console.log('[Server] Initializing MQTT...');
-    const mqttClient = initMQTT();
-    setupMQTTHandlers(mqttClient);
 
     // Start HTTP server
     app.listen(PORT, () => {
