@@ -106,3 +106,8 @@ long scale_read_raw() {
   if (!initialized || !scale.is_ready()) return 0;
   return scale.read();
 }
+
+bool scale_is_ready_check() {
+  if (!initialized) return false;
+  return scale.is_ready();
+}

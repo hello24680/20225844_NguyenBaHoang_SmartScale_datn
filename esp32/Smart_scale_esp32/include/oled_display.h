@@ -1,50 +1,63 @@
 /*
  * =====================================================================
- * OLED Display Module - Header
+ * OLED Display Module - U8g2 + Page System
  * =====================================================================
- * Functions-based SSD1306 OLED display management
- * Handles UI rendering and display updates
+ * SH1106 1.3" 128x64 driven via U8g2. Multi-page state machine.
+ * Render functions live in oled_screens.cpp (pure, stateless).
  */
-
 #ifndef OLED_DISPLAY_H
 #define OLED_DISPLAY_H
 
 #include <Arduino.h>
 #include <Wire.h>
-#include <Adafruit_GFX.h>
+#include <U8g2lib.h>
 #include "constants.h"
 
-// Pick the driver + matching color macros based on the USE_SH1106 switch
-// in constants.h. Both drivers share the Adafruit_GFX drawing API, so the
-// rendering code below is identical for either chip.
-#ifdef USE_SH1106
-  #include <Adafruit_SH110X.h>
-  typedef Adafruit_SH1106G OledDisplay;
-  #define OLED_WHITE SH110X_WHITE
-  #define OLED_BLACK SH110X_BLACK
-#else
-  #include <Adafruit_SSD1306.h>
-  typedef Adafruit_SSD1306 OledDisplay;
-  #define OLED_WHITE SSD1306_WHITE
-  #define OLED_BLACK SSD1306_BLACK
-#endif
+// =========================================================================
+// Page enum + Context struct
+// =========================================================================
+enum OledPage {
+  OLED_WELCOME,
+  OLED_IDLE,
+  OLED_WEIGHING,
+  OLED_COMPLETE,
+  OLED_INFO,       // toggle Idle <-> Info via BT3 tap
+  OLED_AP_CONFIG,  // override khi vao AP mode
+  OLED_ERROR       // override khi HX711 fail / WiFi fail keo dai
+};
 
-// Initialize the display
+struct OledContext {
+  float current_weight;
+  bool is_stable;
+  uint8_t stable_count;          // 0..5 progress trong WEIGHING
+  const char* claimed_username;  // NULL = guest, dung cho COMPLETE
+  const char* error_code;        // "E01_HX711", "E02_WIFI", ... dung cho ERROR
+  const char* device_id;         // dung cho WELCOME + IDLE + INFO
+  bool wifi_connected;
+  int8_t wifi_rssi;              // -127 neu offline
+  uint8_t battery_pct;           // 0..100
+  const char* wifi_ssid;
+  IPAddress local_ip;
+};
+
+// =========================================================================
+// Public API
+// =========================================================================
 bool oled_init();
 
-// Show splash screen
-void oled_show_splash();
+// Doi page hien tai, mark dirty (force render ke tiep)
+void oled_set_page(OledPage page);
 
-// Show countdown message (for tare countdown)
-void oled_show_countdown(int seconds);
+// Render page hien tai theo refresh strategy. Goi moi loop().
+void oled_render();
 
-// Display weight on OLED
-void oled_show_weight(float weight);
+// Update context fields (call from main.cpp loop)
+void oled_update_context(const OledContext& ctx);
 
-// Show a message
-void oled_show_message(const char* message);
+// Force next render bat ke refresh timer
+void oled_mark_dirty();
 
-// Clear display
-void oled_clear();
+// Page hien tai (cho main.cpp doc khi xu ly BT3)
+OledPage oled_current_page();
 
 #endif // OLED_DISPLAY_H

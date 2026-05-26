@@ -688,7 +688,7 @@ void wifi_config_force_ap() {
     Serial.println("[WiFi] This will take 5 minutes or until configured");
     Serial.println("[WiFi] ========================================\n");
     
-    oled_show_message("WiFi Config...");
+    oled_set_page(OLED_AP_CONFIG);  // OLED page system handles display
     
     // Stop weighing web server to free port 80
     if (weigh_server != nullptr) {

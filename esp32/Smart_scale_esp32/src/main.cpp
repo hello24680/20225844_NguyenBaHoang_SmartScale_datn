@@ -4,21 +4,23 @@
  * =====================================================================
  * Features:
  * - HX711 Load Cell for weight measurement
- * - OLED Display 128x64 (SH1106 1.3" or SSD1306 0.96", selectable in constants.h)
- * - Simple weighing process: confirm -> tare countdown -> weigh -> display
- * 
+ * - OLED Display 128x64 SH1106 1.3" (driven by U8g2, multi-page system)
+ * - State-machine weighing: confirm -> tare countdown -> weigh -> display
+ *
  * Process:
- * 1. User confirms via Serial (press 'w' or Enter)
+ * 1. User confirms via Serial ('w' or Enter) or BT3 (future)
  * 2. System shows 5-second countdown to clear scale
  * 3. After countdown, system tares (sets zero)
- * 4. User can place item on scale
- * 5. Weight is displayed on OLED and Serial
+ * 4. User places item on scale, system reads stable weight
+ * 5. Weight displays on OLED (COMPLETE page) + Serial + MQTT publish
  */
 
 #include <Arduino.h>
 #include "constants.h"
 #include "scale_sensor.h"
 #include "oled_display.h"
+#include "oled_screens.h"
+#include "buttons.h"
 
 // Set to 0 to disable WiFi / MQTT / web server (hardware bring-up mode)
 // Set to 1 for full system (network + cloud + web UI)
@@ -27,27 +29,35 @@
 #if ENABLE_NETWORK
   #include "wifi_config.h"
   #include "mqtt_client.h"
+  #include <WiFi.h>
 #endif
 
 // =====================================================================
 // STATE MACHINE FOR NON-BLOCKING WEIGHING
 // =====================================================================
 enum WeighState {
-  IDLE,                 // Waiting for user to start
-  TARE_COUNTDOWN,       // Countdown before tare (clear scale)
-  TARING,              // Performing tare operation
-  WEIGH_COUNTDOWN,     // Countdown to place item
-  WEIGHING,            // Reading weight
-  COMPLETE             // Display result
+  W_IDLE,               // Waiting for user to start (renamed to avoid clash with OLED_IDLE)
+  W_TARE_COUNTDOWN,
+  W_TARING,
+  W_WEIGH_COUNTDOWN,
+  W_WEIGHING,
+  W_COMPLETE
 };
 
-// Global state variables (exported for web interface access)
-WeighState current_state = IDLE;
+// Global state
+WeighState current_state = W_IDLE;
 unsigned long state_start_time = 0;
 int countdown_value = 0;
 float last_weight = 0.0f;
 bool weighing_in_progress = false;
 bool raw_debug_active = false;
+
+// HX711 fault counter (incremented when not_ready, only checked in IDLE)
+static uint8_t hx711_fault_count = 0;
+static uint32_t last_fault_check = 0;
+
+// Device ID — TODO Phase 6+: load from NVS device_config
+static const char* DEVICE_ID = "scale-test01";
 
 // =====================================================================
 // FUNCTION DECLARATIONS
@@ -55,60 +65,60 @@ bool raw_debug_active = false;
 void process_state_machine();
 void start_weighing();
 void handle_serial_input();
+void update_oled_context_live();
+void check_hx711_fault();
+void handle_bt3_nav();
 
 // =====================================================================
 // SETUP
 // =====================================================================
 void setup() {
-  // Initialize Serial
   Serial.begin(115200);
   delay(500);
-  
+
   Serial.println("\n\n=======================================");
-  Serial.println("    ESP32 SMART SCALE - Simple Version");
+  Serial.println("    ESP32 SMART SCALE - U8g2 Page System");
   Serial.println("=======================================\n");
 
-  // Initialize OLED Display
+  // Initialize OLED Display (U8g2 SH1106 128x64)
   if (!oled_init()) {
     Serial.println("[FATAL] OLED initialization failed!");
     Serial.println("Check I2C connections and address");
     while (1) { delay(1000); }
   }
 
-  // Show splash screen
-  oled_show_splash();
-  delay(2000);
+  // Initialize buttons (BT2=IO32, BT3=IO33)
+  buttons_init();
+
+  // Show WELCOME page (auto -> IDLE after 3s)
+  OledContext welcome_ctx = {};
+  welcome_ctx.device_id = DEVICE_ID;
+  oled_update_context(welcome_ctx);
+  oled_set_page(OLED_WELCOME);
 
   // Initialize Scale Sensor
   if (!scale_init()) {
     Serial.println("[FATAL] Scale initialization failed!");
     Serial.println("Check HX711 connections (DOUT, SCK pins)");
-    oled_show_message("Scale Error!");
-    while (1) { delay(1000); }
+    OledContext err_ctx = {};
+    err_ctx.error_code = "E01_HX711";
+    err_ctx.device_id = DEVICE_ID;
+    oled_update_context(err_ctx);
+    oled_set_page(OLED_ERROR);
+    // Stay in error loop but keep rendering OLED
+    while (1) { oled_render(); delay(100); }
   }
 
 #if ENABLE_NETWORK
-  // Initialize WiFi Configuration (Non-blocking with web interface)
-  oled_show_message("WiFi Setup...");
   if (!wifi_config_init()) {
     Serial.println("[WARNING] WiFi initialization failed!");
-    Serial.println("Continuing without WiFi...");
-    oled_show_message("WiFi Failed!");
-    delay(2000);
-  } else {
-    oled_show_message("WiFi OK!");
-    delay(1000);
   }
-
-  // Start web server with weighing interface
   wifi_start_weigh_server();
-
-  // Initialize MQTT client
   mqtt_init();
   if (mqtt_connect()) {
-    Serial.println("[MQTT] MQTT connected and ready!");
+    Serial.println("[MQTT] connected");
   } else {
-    Serial.println("[MQTT] MQTT connection failed, will retry...");
+    Serial.println("[MQTT] connect failed, will retry");
   }
 #else
   Serial.println("[Mode] HARDWARE TEST MODE — network/MQTT/web disabled");
@@ -123,41 +133,27 @@ void setup() {
 #if ENABLE_NETWORK
   Serial.println("  'q'          - WiFi configuration");
   Serial.println("  'c'          - Toggle Captive Portal");
-  Serial.println("---------------------------------------");
-  Serial.print("Web Interface: http://");
-  Serial.println(wifi_get_ip());
+  Serial.print("  Web Interface: http://"); Serial.println(wifi_get_ip());
 #endif
+  Serial.println("  BT3 tap      - Toggle Idle <-> Info page");
   Serial.println("---------------------------------------\n");
-
-  // Show ready message
-  oled_show_message("Ready!");
-  delay(1000);
-  oled_clear();
 }
-
 
 // =====================================================================
 // MAIN LOOP (NON-BLOCKING)
 // =====================================================================
 void loop() {
 #if ENABLE_NETWORK
-  // Monitor WiFi connection health (auto-fallback to AP if disconnected)
   wifi_check_connection();
-
-  // Process web server requests
   wifi_handle_weigh_server();
-
-  // Handle MQTT messages (only if WiFi is connected)
   if (wifi_is_connected()) {
     mqtt_loop();
   }
 #endif
 
-  // Handle serial commands (non-blocking)
   handle_serial_input();
 
-  // Continuous raw read for hardware debug (when toggled with 'r')
-  if (raw_debug_active && current_state == IDLE) {
+  if (raw_debug_active && current_state == W_IDLE) {
     static unsigned long last_raw_print = 0;
     if (millis() - last_raw_print > 200) {
       last_raw_print = millis();
@@ -166,176 +162,235 @@ void loop() {
     }
   }
 
-  // Process weighing state machine
   process_state_machine();
-  
-  // Small delay to prevent watchdog issues
+
+  // OLED layer
+  handle_bt3_nav();
+  check_hx711_fault();
+  update_oled_context_live();
+  oled_render();
+
   delay(10);
 }
 
 // =====================================================================
-// WEIGHING CONTROL FUNCTIONS
+// WEIGHING CONTROL
 // =====================================================================
-
-/**
- * Start weighing process (called from web or serial)
- */
 void start_weighing() {
   if (weighing_in_progress) {
     Serial.println("[Weighing] BUSY - Already weighing!");
     return;
   }
-  
   Serial.println("\n[Weighing] Starting weighing process...");
-  current_state = TARE_COUNTDOWN;
+  current_state = W_TARE_COUNTDOWN;
   countdown_value = TARE_COUNTDOWN_SEC;
   state_start_time = millis();
   weighing_in_progress = true;
   last_weight = 0.0f;
 }
 
-/**
- * Handle serial input (non-blocking)
- */
 void handle_serial_input() {
   if (Serial.available() > 0) {
     char cmd = Serial.read();
-    // Clear serial buffer
-    while (Serial.available() > 0) {
-      Serial.read();
-    }
-    
-    // 'w' or Enter - Start weighing
+    while (Serial.available() > 0) Serial.read();
+
     if (cmd == 'w' || cmd == 'W' || cmd == '\n' || cmd == '\r') {
       start_weighing();
-    }
-    // 'r' - Toggle continuous raw debug stream
-    else if (cmd == 'r' || cmd == 'R') {
-      extern bool raw_debug_active;
+    } else if (cmd == 'r' || cmd == 'R') {
       raw_debug_active = !raw_debug_active;
       Serial.printf("[Debug] Continuous raw read: %s\n", raw_debug_active ? "ON" : "OFF");
     }
 #if ENABLE_NETWORK
-    // 'q' - WiFi configuration
     else if (cmd == 'q' || cmd == 'Q') {
       Serial.println("\n[System] Opening WiFi Configuration...");
       wifi_config_force_ap();
-    }
-    // 'c' - Toggle captive portal
-    else if (cmd == 'c' || cmd == 'C') {
+    } else if (cmd == 'c' || cmd == 'C') {
       wifi_toggle_captive_portal();
     }
 #endif
   }
 }
 
-/**
- * Process non-blocking state machine
- */
+// =====================================================================
+// STATE MACHINE
+// =====================================================================
 void process_state_machine() {
-  unsigned long current_time = millis();
-  unsigned long elapsed = current_time - state_start_time;
-  
+  unsigned long now = millis();
+  unsigned long elapsed = now - state_start_time;
+
   switch (current_state) {
-    case IDLE:
-      // Waiting for user input
-      if (!weighing_in_progress) {
-        static unsigned long last_idle_update = 0;
-        if (current_time - last_idle_update > 5000) {
-          oled_show_message("Ready!");
-          last_idle_update = current_time;
-        }
-      }
+    case W_IDLE:
+      // OLED tu o IDLE/INFO page (user nav). Khong can update.
       break;
-      
-    case TARE_COUNTDOWN:
-      // Countdown before tare (update every second)
+
+    case W_TARE_COUNTDOWN:
       if (elapsed >= 1000) {
         countdown_value--;
         if (countdown_value > 0) {
-          Serial.print("[Tare Countdown] ");
-          Serial.println(countdown_value);
-          oled_show_countdown(countdown_value);
-          state_start_time = current_time;
+          Serial.print("[Tare Countdown] "); Serial.println(countdown_value);
+          state_start_time = now;
         } else {
-          // Countdown complete, move to taring
           Serial.println("[Countdown] 0 - Taring now!\n");
-          current_state = TARING;
-          state_start_time = current_time;
+          current_state = W_TARING;
+          state_start_time = now;
         }
       }
       break;
-      
-    case TARING:
-      // Perform tare operation
-      oled_show_message("TARE...");
+
+    case W_TARING:
       scale_tare();
       Serial.println("[Weighing] Tare complete. Place item on scale.\n");
-      
-      // Move to weigh countdown
-      current_state = WEIGH_COUNTDOWN;
+      current_state = W_WEIGH_COUNTDOWN;
       countdown_value = 5;
-      state_start_time = current_time;
+      state_start_time = now;
       break;
-      
-    case WEIGH_COUNTDOWN:
-      // Countdown before weighing (update every second)
+
+    case W_WEIGH_COUNTDOWN:
       if (elapsed >= 1000) {
         countdown_value--;
         if (countdown_value > 0) {
-          Serial.print("[Place Item] ");
-          Serial.println(countdown_value);
-          oled_show_countdown(countdown_value);
-          state_start_time = current_time;
+          Serial.print("[Place Item] "); Serial.println(countdown_value);
+          state_start_time = now;
         } else {
-          // Countdown complete, move to weighing
           Serial.println("[Place Item] Weighing now...\n");
-          current_state = WEIGHING;
-          state_start_time = current_time;
+          current_state = W_WEIGHING;
+          state_start_time = now;
+          // Chuyen OLED sang trang WEIGHING
+          oled_set_page(OLED_WEIGHING);
         }
       }
       break;
-      
-    case WEIGHING:
-      // Wait for stabilization
+
+    case W_WEIGHING:
       if (elapsed < STABILIZATION_TIME) {
-        oled_show_message("Stabilizing...");
+        // Update progress bar via stable_count derived tu elapsed
+        // Map 0..STABILIZATION_TIME -> 0..5 segment
+        // (context update lam o update_oled_context_live)
       } else {
-        // Read weight
         Serial.println("[Weighing] Reading weight...");
-        oled_show_message("Reading...");
-        
         last_weight = scale_get_weight();
-        
         Serial.print("[Result] Weight: ");
         Serial.print(last_weight, 2);
         Serial.println(" kg");
-        
-        oled_show_weight(last_weight);
-        
         Serial.println("[Weighing] Complete!\n");
-        
-        // Move to complete state
-        current_state = COMPLETE;
-        state_start_time = current_time;
+
+        // Push COMPLETE context + chuyen OLED
+        OledContext c = {};
+        c.current_weight = last_weight;
+        c.is_stable = true;
+        c.claimed_username = NULL;   // TODO Phase 6+: claim mechanism
+        c.device_id = DEVICE_ID;
+        oled_update_context(c);
+        oled_set_page(OLED_COMPLETE);
+
+        current_state = W_COMPLETE;
+        state_start_time = now;
       }
       break;
-      
-    case COMPLETE:
-      // Display result for 5 seconds
+
+    case W_COMPLETE:
+      // OLED tu chuyen ve IDLE sau 3s (handled in oled_render)
+      // O day cho 5s de publish MQTT roi reset state
       if (elapsed >= 5000) {
 #if ENABLE_NETWORK
-        // Publish weight lên scale_v1/{deviceId}/data (cả FE & BE đều đọc qua wildcard)
         mqtt_publish_weight(last_weight, "stable");
 #endif
-
-        // Return to idle
-        current_state = IDLE;
+        current_state = W_IDLE;
         weighing_in_progress = false;
         Serial.println("---------------------------------------");
         Serial.println("Ready for next weighing (press 'w' or use web)");
         Serial.println("---------------------------------------\n");
       }
       break;
+  }
+}
+
+// =====================================================================
+// OLED HELPERS
+// =====================================================================
+
+// Update live context (weight, wifi, battery) moi loop
+// OLED chi re-render khi den refresh interval hoac dirty flag set.
+void update_oled_context_live() {
+  OledContext c = {};
+
+  // Weight + stable progress
+  c.current_weight = last_weight;
+  if (current_state == W_WEIGHING) {
+    uint32_t elapsed = millis() - state_start_time;
+    // Map elapsed [0..STABILIZATION_TIME] -> stable_count [0..5]
+    uint32_t step = STABILIZATION_TIME / 5;
+    if (step == 0) step = 1;
+    c.stable_count = elapsed / step;
+    if (c.stable_count > 5) c.stable_count = 5;
+    // Read current weight live cho hien thi (khong block, dung last_weight cache)
+    if (scale_is_ready_check()) {
+      c.current_weight = scale_get_weight();
+      last_weight = c.current_weight;  // cache cho COMPLETE
+    }
+  } else if (current_state == W_COMPLETE) {
+    c.is_stable = true;
+    c.claimed_username = NULL;
+  }
+
+  c.device_id = DEVICE_ID;
+  c.battery_pct = 87;                // TODO Phase 7: ADC voltage divider
+  c.error_code = NULL;
+
+#if ENABLE_NETWORK
+  c.wifi_connected = (WiFi.status() == WL_CONNECTED);
+  c.wifi_rssi = c.wifi_connected ? WiFi.RSSI() : -127;
+  c.wifi_ssid = c.wifi_connected ? WiFi.SSID().c_str() : NULL;
+  c.local_ip = WiFi.localIP();
+#else
+  c.wifi_connected = false;
+  c.wifi_rssi = -127;
+  c.wifi_ssid = NULL;
+  c.local_ip = IPAddress(0, 0, 0, 0);
+#endif
+
+  oled_update_context(c);
+}
+
+// BT3 tap -> toggle IDLE <-> INFO (chi khi dang o 1 trong 2 page do)
+void handle_bt3_nav() {
+  if (bt3_tapped()) {
+    OledPage curr = oled_current_page();
+    if (curr == OLED_IDLE) {
+      oled_set_page(OLED_INFO);
+      Serial.println("[BT3] IDLE -> INFO");
+    } else if (curr == OLED_INFO) {
+      oled_set_page(OLED_IDLE);
+      Serial.println("[BT3] INFO -> IDLE");
+    } else {
+      Serial.printf("[BT3] tap ignored on page %d\n", (int)curr);
+    }
+  }
+}
+
+// HX711 fault detection — chi check khi dang IDLE (tranh false positive khi WEIGHING busy)
+void check_hx711_fault() {
+  if (current_state != W_IDLE) return;
+
+  uint32_t now = millis();
+  if (now - last_fault_check < 1000) return;
+  last_fault_check = now;
+
+  if (!scale_is_ready_check()) {
+    hx711_fault_count++;
+    if (hx711_fault_count >= 3 && oled_current_page() != OLED_ERROR) {
+      OledContext err = {};
+      err.error_code = "E01_HX711";
+      err.device_id = DEVICE_ID;
+      oled_update_context(err);
+      oled_set_page(OLED_ERROR);
+      Serial.println("[Scale] HX711 fault detected -> ERROR page");
+    }
+  } else {
+    if (hx711_fault_count >= 3 && oled_current_page() == OLED_ERROR) {
+      Serial.println("[Scale] HX711 recovered -> IDLE");
+      oled_set_page(OLED_IDLE);
+    }
+    hx711_fault_count = 0;
   }
 }

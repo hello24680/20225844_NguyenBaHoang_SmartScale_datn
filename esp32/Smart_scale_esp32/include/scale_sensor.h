@@ -25,4 +25,7 @@ float scale_get_weight();
 // Read raw ADC once (no averaging) — for hardware debug
 long scale_read_raw();
 
+// Check if HX711 is ready (no blocking) — for fault detection
+bool scale_is_ready_check();
+
 #endif // SCALE_SENSOR_H

@@ -23,11 +23,8 @@
 #define HX711_PWR_PIN       4       // Power-enable pin (HIGH = on, LOW = sleep)
 
 // ===== OLED DISPLAY I2C =====
-// Driver select: 1.3" OLED ("1.3 OLED IIC") usually uses the SH1106 chip.
-// If the screen is blank/shifted/noisy with SH1106, comment this line out to
-// fall back to the SSD1306 driver (typical for 0.96" modules).
-#define USE_SH1106
-
+// Hardware verified 25/05/2026: chip SH1106 1.3" (chip family SH110X), 128x64.
+// Driven by U8g2 lib via U8G2_SH1106_128X64_NONAME_F_HW_I2C constructor.
 #define OLED_SDA_PIN        21      // I2C Data pin
 #define OLED_SCL_PIN        22      // I2C Clock pin
 #define OLED_ADDRESS        0x3C    // I2C address (0x78 8-bit = 0x3C 7-bit; try 0x3D if not working)
@@ -38,7 +35,7 @@
 // ===== SCALE CALIBRATION =====
 // #define CALIBRATION_FACTOR  19676.0f    // HX711 calibration factor for 200kg load cell
 // #define CALIBRATION_FACTOR  500.0f    // HX711 calibration factor for 200kg load cell
-#define CALIBRATION_FACTOR  -20498.12f
+#define CALIBRATION_FACTOR  20498.12f
 
 // ===== WIFI FALLBACK CONFIGURATION =====
 // Used when WiFi config fails or as backup
