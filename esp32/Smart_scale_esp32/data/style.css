@@ -1,0 +1,13 @@
+body { font-family: system-ui, Arial, sans-serif; background:#f4f6f8; margin:0; padding:20px; }
+.card { max-width:420px; margin:0 auto; background:#fff; border-radius:10px;
+        padding:24px; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+h1 { font-size:20px; margin:0 0 8px; }
+.did { color:#667; font-size:13px; }
+label { display:block; margin:14px 0 4px; font-size:13px; color:#445; }
+input, select { width:100%; padding:10px; border:1px solid #cdd; border-radius:6px; box-sizing:border-box; }
+button { margin-top:12px; padding:10px 14px; border:0; border-radius:6px; cursor:pointer; }
+button.primary { width:100%; background:#0d9fe7; color:#fff; font-size:16px; }
+#scan { background:#eef3f6; color:#345; font-size:13px; }
+#msg { margin-top:12px; font-size:14px; min-height:18px; }
+#msg.err { color:#c0392b; }
+#msg.ok { color:#1e7e34; }

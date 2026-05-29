@@ -6,6 +6,7 @@
  * clearBuffer() + sendBuffer(). Each function ONLY draws.
  */
 #include "oled_screens.h"
+#include <WiFi.h>
 
 // =========================================================================
 // Drawing helpers (private to this file)
@@ -257,7 +258,8 @@ void showAPConfig(U8G2 &u8g2, const OledContext &ctx) {
 
   // SSID + Pass + IP
   u8g2.setCursor(0, 26);
-  u8g2.print("AP: ESP32-SmartScale");
+  u8g2.print("AP: ");
+  u8g2.print(WiFi.softAPSSID());
 
   u8g2.setCursor(0, 38);
   u8g2.print("Pass: 12345678");
@@ -270,6 +272,28 @@ void showAPConfig(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
   u8g2.setCursor(0, 64);
   u8g2.print("Mở 192.168.4.1");
+}
+
+// =========================================================================
+// BT3_HOLDING — giu BT3 de vao AP (progress 5s)
+// =========================================================================
+void showBT3Holding(U8G2 &u8g2, const OledContext &ctx) {
+  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
+  u8g2.setCursor(0, 14);
+  u8g2.print("Giữ để vào AP...");
+  u8g2.drawHLine(0, 18, 128);
+
+  uint8_t filled = ctx.stable_count > 5 ? 5 : ctx.stable_count;  // 0..5 (~giay da giu)
+  u8g2.drawFrame(4, 30, 100, 14);
+  if (filled > 0) u8g2.drawBox(6, 32, filled * 19, 10);
+
+  u8g2.setFont(u8g2_font_7x13B_mf);
+  char buf[8];
+  snprintf(buf, sizeof(buf), "%ds", 5 - filled);
+  u8g2.drawStr(108, 41, buf);
+
+  u8g2.setFont(u8g2_font_5x7_tr);
+  u8g2.drawStr(0, 62, "Nha truoc 5s = huy");
 }
 
 // =========================================================================

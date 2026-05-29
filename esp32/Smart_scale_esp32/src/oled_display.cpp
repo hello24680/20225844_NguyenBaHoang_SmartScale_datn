@@ -54,10 +54,11 @@ OledPage oled_current_page() { return current_page; }
 // =========================================================================
 static uint32_t refresh_interval_ms(OledPage page) {
   switch (page) {
-    case OLED_IDLE:     return 500;
-    case OLED_WEIGHING: return 200;
-    case OLED_INFO:     return 1000;
-    default:            return 0;   // 0 = render once, then stop
+    case OLED_IDLE:        return 500;
+    case OLED_WEIGHING:    return 200;
+    case OLED_INFO:        return 1000;
+    case OLED_BT3_HOLDING: return 200;
+    default:               return 0;   // 0 = render once, then stop
   }
 }
 
@@ -94,6 +95,7 @@ void oled_render() {
     case OLED_COMPLETE:   showComplete(u8g2, oled_ctx); break;
     case OLED_INFO:       showInfo(u8g2, oled_ctx); break;
     case OLED_AP_CONFIG:  showAPConfig(u8g2, oled_ctx); break;
+    case OLED_BT3_HOLDING: showBT3Holding(u8g2, oled_ctx); break;
     case OLED_ERROR:      showError(u8g2, oled_ctx); break;
   }
   u8g2.sendBuffer();

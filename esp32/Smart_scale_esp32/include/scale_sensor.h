@@ -28,4 +28,7 @@ long scale_read_raw();
 // Check if HX711 is ready (no blocking) — for fault detection
 bool scale_is_ready_check();
 
+// Apply new calibration factor at runtime (gọi khi MQTT update_config caliFactor)
+void scale_apply_calibration(float factor);
+
 #endif // SCALE_SENSOR_H

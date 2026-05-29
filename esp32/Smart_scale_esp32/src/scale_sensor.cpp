@@ -111,3 +111,17 @@ bool scale_is_ready_check() {
   if (!initialized) return false;
   return scale.is_ready();
 }
+
+/**
+ * Apply new calibration factor runtime (without reboot).
+ * Gọi sau khi device_update_config() lưu caliFactor mới vào NVS.
+ */
+void scale_apply_calibration(float factor) {
+  if (!initialized) {
+    Serial.println("[Scale] apply_calibration skipped: not initialized");
+    return;
+  }
+  scale.set_scale(factor);
+  Serial.print("[Scale] Calibration factor applied: ");
+  Serial.println(factor);
+}

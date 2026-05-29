@@ -51,4 +51,12 @@
 #define WEIGHT_SAMPLES      10          // Number of samples to average for each reading (increased for stability)
 #define STABILIZATION_TIME  3000        // Time to wait for scale stabilization after placing item (ms)
 
+// ===== WIFI / AP / OFFLINE TIMINGS =====
+#define STA_CONNECT_TIMEOUT_MS      15000   // STA first-try timeout
+#define DEFAULT_CONNECT_TIMEOUT_MS  10000   // fallback DEFAULT_WIFI (dev)
+#define STA_RECONNECT_TIMEOUT_MS    150000  // mất mạng: retry 2.5' rồi OFFLINE
+#define AP_TIMEOUT_MS               300000  // AP: 5' không cấu hình → reboot
+#define BT3_LONGPRESS_MS            5000    // giữ BT3 5s → AP
+#define ENABLE_DEFAULT_WIFI         1       // 1=dev (dùng DEFAULT_WIFI), 0=production
+
 #endif

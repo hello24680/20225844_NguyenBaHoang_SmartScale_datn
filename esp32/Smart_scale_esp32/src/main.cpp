@@ -21,10 +21,11 @@
 #include "oled_display.h"
 #include "oled_screens.h"
 #include "buttons.h"
+#include "device_config.h"
 
 // Set to 0 to disable WiFi / MQTT / web server (hardware bring-up mode)
 // Set to 1 for full system (network + cloud + web UI)
-#define ENABLE_NETWORK 0
+#define ENABLE_NETWORK 1
 
 #if ENABLE_NETWORK
   #include "wifi_config.h"
@@ -56,8 +57,8 @@ bool raw_debug_active = false;
 static uint8_t hx711_fault_count = 0;
 static uint32_t last_fault_check = 0;
 
-// Device ID — TODO Phase 6+: load from NVS device_config
-static const char* DEVICE_ID = "scale-test01";
+// Device ID thuc tu device_config (MAC-based) — set 1 lan trong setup()
+static String g_device_id;
 
 // =====================================================================
 // FUNCTION DECLARATIONS
@@ -90,9 +91,12 @@ void setup() {
   // Initialize buttons (BT2=IO32, BT3=IO33)
   buttons_init();
 
+  // Cache device id thuc (MAC-based) tu device_config cho OLED/context
+  g_device_id = device_get_config().deviceId;
+
   // Show WELCOME page (auto -> IDLE after 3s)
   OledContext welcome_ctx = {};
-  welcome_ctx.device_id = DEVICE_ID;
+  welcome_ctx.device_id = g_device_id.c_str();
   oled_update_context(welcome_ctx);
   oled_set_page(OLED_WELCOME);
 
@@ -102,7 +106,7 @@ void setup() {
     Serial.println("Check HX711 connections (DOUT, SCK pins)");
     OledContext err_ctx = {};
     err_ctx.error_code = "E01_HX711";
-    err_ctx.device_id = DEVICE_ID;
+    err_ctx.device_id = g_device_id.c_str();
     oled_update_context(err_ctx);
     oled_set_page(OLED_ERROR);
     // Stay in error loop but keep rendering OLED
@@ -110,16 +114,8 @@ void setup() {
   }
 
 #if ENABLE_NETWORK
-  if (!wifi_config_init()) {
-    Serial.println("[WARNING] WiFi initialization failed!");
-  }
-  wifi_start_weigh_server();
-  mqtt_init();
-  if (mqtt_connect()) {
-    Serial.println("[MQTT] connected");
-  } else {
-    Serial.println("[MQTT] connect failed, will retry");
-  }
+  wifi_setup();   // non-blocking: STA try, hoac AP neu first-boot/force_ap
+  mqtt_init();    // mqtt_connect() goi trong mqtt_loop khi WiFi len
 #else
   Serial.println("[Mode] HARDWARE TEST MODE — network/MQTT/web disabled");
 #endif
@@ -131,8 +127,7 @@ void setup() {
   Serial.println("  'w' or Enter - Start weighing");
   Serial.println("  'r'          - Toggle continuous raw read (debug)");
 #if ENABLE_NETWORK
-  Serial.println("  'q'          - WiFi configuration");
-  Serial.println("  'c'          - Toggle Captive Portal");
+  Serial.println("  'q'          - Enter AP config mode");
   Serial.print("  Web Interface: http://"); Serial.println(wifi_get_ip());
 #endif
   Serial.println("  BT3 tap      - Toggle Idle <-> Info page");
@@ -143,10 +138,12 @@ void setup() {
 // MAIN LOOP (NON-BLOCKING)
 // =====================================================================
 void loop() {
+  buttons_tick();   // cap nhat BT3 press/hold/release truoc khi doc event
+
 #if ENABLE_NETWORK
-  wifi_check_connection();
-  wifi_handle_weigh_server();
+  wifi_tick();      // state machine non-blocking (STA/RECONNECT/OFFLINE/AP)
   if (wifi_is_connected()) {
+    wifi_handle_weigh_server();
     mqtt_loop();
   }
 #endif
@@ -202,10 +199,8 @@ void handle_serial_input() {
     }
 #if ENABLE_NETWORK
     else if (cmd == 'q' || cmd == 'Q') {
-      Serial.println("\n[System] Opening WiFi Configuration...");
-      wifi_config_force_ap();
-    } else if (cmd == 'c' || cmd == 'C') {
-      wifi_toggle_captive_portal();
+      Serial.println("\n[System] Entering AP config mode...");
+      wifi_enter_ap();   // v2: non-blocking AP (giong BT3 long-press)
     }
 #endif
   }
@@ -279,7 +274,7 @@ void process_state_machine() {
         c.current_weight = last_weight;
         c.is_stable = true;
         c.claimed_username = NULL;   // TODO Phase 6+: claim mechanism
-        c.device_id = DEVICE_ID;
+        c.device_id = g_device_id.c_str();
         oled_update_context(c);
         oled_set_page(OLED_COMPLETE);
 
@@ -333,14 +328,17 @@ void update_oled_context_live() {
     c.claimed_username = NULL;
   }
 
-  c.device_id = DEVICE_ID;
+  c.device_id = g_device_id.c_str();
   c.battery_pct = 87;                // TODO Phase 7: ADC voltage divider
   c.error_code = NULL;
 
 #if ENABLE_NETWORK
   c.wifi_connected = (WiFi.status() == WL_CONNECTED);
   c.wifi_rssi = c.wifi_connected ? WiFi.RSSI() : -127;
-  c.wifi_ssid = c.wifi_connected ? WiFi.SSID().c_str() : NULL;
+  // Fix: WiFi.SSID() tra String tam -> .c_str() dangling. Giu trong static buffer.
+  static String s_ssid;
+  if (c.wifi_connected) { s_ssid = WiFi.SSID(); c.wifi_ssid = s_ssid.c_str(); }
+  else                  { c.wifi_ssid = NULL; }
   c.local_ip = WiFi.localIP();
 #else
   c.wifi_connected = false;
@@ -349,21 +347,40 @@ void update_oled_context_live() {
   c.local_ip = IPAddress(0, 0, 0, 0);
 #endif
 
+  // BT3 holding progress (cho trang OLED_BT3_HOLDING)
+  if (current_state == W_IDLE && bt3_hold_ms() > 800) {
+    uint32_t held = bt3_hold_ms();
+    c.stable_count = (held / 1000 > 5) ? 5 : (uint8_t)(held / 1000);
+  }
+
   oled_update_context(c);
 }
 
 // BT3 tap -> toggle IDLE <-> INFO (chi khi dang o 1 trong 2 page do)
 void handle_bt3_nav() {
+#if ENABLE_NETWORK
+  // Giu BT3 (chi khi IDLE) -> hien progress; du 5s -> set flag + reboot vao AP
+  if (bt3_hold_ms() > 800 && current_state == W_IDLE
+      && oled_current_page() != OLED_BT3_HOLDING) {
+    oled_set_page(OLED_BT3_HOLDING);
+  }
+  if (bt3_long_pressed() && current_state == W_IDLE) {
+    Serial.println("[BT3] long-press -> AP mode (set flag + reboot)");
+    mqtt_publish_device_log("info", "BT3_LONGPRESS", "Enter AP by user");
+    wifi_set_force_ap_flag();
+    delay(200);
+    ESP.restart();
+  }
+#endif
+
   if (bt3_tapped()) {
     OledPage curr = oled_current_page();
-    if (curr == OLED_IDLE) {
+    if (curr == OLED_BT3_HOLDING) {
+      oled_set_page(OLED_IDLE);          // giu roi nha truoc 5s -> huy
+    } else if (curr == OLED_IDLE) {
       oled_set_page(OLED_INFO);
-      Serial.println("[BT3] IDLE -> INFO");
     } else if (curr == OLED_INFO) {
       oled_set_page(OLED_IDLE);
-      Serial.println("[BT3] INFO -> IDLE");
-    } else {
-      Serial.printf("[BT3] tap ignored on page %d\n", (int)curr);
     }
   }
 }
@@ -381,7 +398,7 @@ void check_hx711_fault() {
     if (hx711_fault_count >= 3 && oled_current_page() != OLED_ERROR) {
       OledContext err = {};
       err.error_code = "E01_HX711";
-      err.device_id = DEVICE_ID;
+      err.device_id = g_device_id.c_str();
       oled_update_context(err);
       oled_set_page(OLED_ERROR);
       Serial.println("[Scale] HX711 fault detected -> ERROR page");
