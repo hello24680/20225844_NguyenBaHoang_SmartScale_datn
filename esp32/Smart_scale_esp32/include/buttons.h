@@ -18,6 +18,8 @@ void buttons_tick();        // goi moi loop() — cap nhat trang thai BT3 (press
 bool bt3_tapped();          // tap = nha truoc BT3_LONGPRESS_MS; true 1 lan
 bool bt3_long_pressed();    // true 1 lan khi giu BT3 >= BT3_LONGPRESS_MS
 uint32_t bt3_hold_ms();     // thoi gian dang giu BT3 (0 neu nha) — cho OLED progress
-bool bt2_tapped();          // edge-triggered, reserved future use
+bool bt2_tapped();          // tap = nhả trước BT2_LONGPRESS_MS; true 1 lần
+bool bt2_long_pressed();    // true 1 lần khi giữ BT2 >= BT2_LONGPRESS_MS
+uint32_t bt2_hold_ms();     // thời gian đang giữ BT2 (0 nếu nhả)
 
 #endif
