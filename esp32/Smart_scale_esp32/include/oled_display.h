@@ -39,6 +39,7 @@ struct OledContext {
   uint8_t battery_pct;           // 0..100
   const char* wifi_ssid;
   IPAddress local_ip;
+  bool ask_stepoff;              // true => COMPLETE hiện "Moi buoc xuong"
 };
 
 // =========================================================================

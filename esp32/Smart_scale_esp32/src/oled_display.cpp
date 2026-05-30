@@ -73,12 +73,9 @@ void oled_render() {
 
   uint32_t elapsed = now - page_enter_ts;
 
-  // Auto-transition: WELCOME -> IDLE sau 3s, COMPLETE -> IDLE sau 3s
+  // Auto-transition: WELCOME -> IDLE sau 3s.
+  // (COMPLETE -> IDLE do main.cpp tự quản theo bước-xuống, KHÔNG auto 3s ở đây)
   if (current_page == OLED_WELCOME && elapsed >= 3000) {
-    oled_set_page(OLED_IDLE);
-    return;
-  }
-  if (current_page == OLED_COMPLETE && elapsed >= 3000) {
     oled_set_page(OLED_IDLE);
     return;
   }
