@@ -308,26 +308,20 @@ void handle_api_start_weigh() {
  * API: Get weighing status
  */
 void handle_api_status() {
-    extern int countdown_value;
-    
-    String state_text = "Ready";
+    String state_text = "Sẵn sàng";
     switch (current_state) {
-        case 0: state_text = "Sẵn sàng"; break;  // IDLE
-        case 1: state_text = "Xóa cân"; break;  // TARE_COUNTDOWN
-        case 2: state_text = "Đang tare"; break;  // TARING
-        case 3: state_text = "Đặt vật"; break;  // WEIGH_COUNTDOWN
-        case 4: state_text = "Đang cân"; break;  // WEIGHING
-        case 5: state_text = "Hoàn thành"; break;  // COMPLETE
+        case 0: state_text = "Sẵn sàng"; break;   // W_IDLE
+        case 1: state_text = "Đang cân"; break;    // W_SETTLING
+        case 2: state_text = "Hoàn thành"; break;  // W_COMPLETE
     }
-    
+
     String json = "{";
     json += "\"busy\":" + String(weighing_in_progress ? "true" : "false") + ",";
     json += "\"state\":" + String(current_state) + ",";
     json += "\"state_text\":\"" + state_text + "\",";
-    json += "\"countdown\":" + String(countdown_value) + ",";
     json += "\"weight\":" + String(last_weight, 2);
     json += "}";
-    
+
     weigh_server->send(200, "application/json", json);
 }
 
@@ -737,11 +731,8 @@ bool wifi_get_weigh_status() {
 String wifi_get_weigh_state() {
     switch (current_state) {
         case 0: return "IDLE";
-        case 1: return "TARE_COUNTDOWN";
-        case 2: return "TARING";
-        case 3: return "WEIGH_COUNTDOWN";
-        case 4: return "WEIGHING";
-        case 5: return "COMPLETE";
+        case 1: return "SETTLING";
+        case 2: return "COMPLETE";
         default: return "UNKNOWN";
     }
 }

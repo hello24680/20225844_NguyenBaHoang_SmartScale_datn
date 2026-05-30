@@ -37,21 +37,28 @@
 // STATE MACHINE FOR NON-BLOCKING WEIGHING
 // =====================================================================
 enum WeighState {
-  W_IDLE,               // Waiting for user to start (renamed to avoid clash with OLED_IDLE)
-  W_TARE_COUNTDOWN,
-  W_TARING,
-  W_WEIGH_COUNTDOWN,
-  W_WEIGHING,
-  W_COMPLETE
+  W_IDLE,        // trống, sẵn sàng (poll phát hiện vật)
+  W_SETTLING,    // có vật, chờ ổn định
+  W_COMPLETE     // đã chốt + publish, chờ bước xuống
 };
 
 // Global state
 WeighState current_state = W_IDLE;
 unsigned long state_start_time = 0;
-int countdown_value = 0;
 float last_weight = 0.0f;
-bool weighing_in_progress = false;
+bool weighing_in_progress = false;     // busy flag (wifi_config doc qua extern)
 bool raw_debug_active = false;
+
+// Auto-detect runtime vars
+static uint32_t last_poll_ms = 0;
+static uint8_t  settle_run = 0;          // so mau lien tiep trong band
+static bool     settle_have_prev = false;
+static float    settle_prev = 0.0f;
+static uint8_t  g_settle_progress = 0;   // 0..5 cho progress bar OLED
+static uint32_t occupied_since = 0;      // moc vao COMPLETE (dem 60s nhac buoc xuong)
+static uint32_t stepoff_since = 0;       // moc weight ve gan-0 (debounce reset)
+static uint32_t idle_drift_since = 0;    // moc idle drift (auto-zero)
+bool g_ask_stepoff = false;              // -> OledContext.ask_stepoff
 
 // HX711 fault counter (incremented when not_ready, only checked in IDLE)
 static uint8_t hx711_fault_count = 0;
@@ -65,6 +72,8 @@ static String g_device_id;
 // =====================================================================
 void process_state_machine();
 void start_weighing();
+void enter_settling();
+void finish_weighing(const char* status);
 void handle_serial_input();
 void update_oled_context_live();
 void check_hx711_fault();
@@ -123,14 +132,16 @@ void setup() {
   Serial.println("=======================================");
   Serial.println("System Ready!");
   Serial.println("=======================================\n");
-  Serial.println("Commands:");
-  Serial.println("  'w' or Enter - Start weighing");
-  Serial.println("  'r'          - Toggle continuous raw read (debug)");
+  Serial.println("Commands (dev console):");
+  Serial.println("  'w' - Can ngay (force re-weigh)");
+  Serial.println("  't' - Tare (re-zero)");
+  Serial.println("  'r' - Toggle raw read (do nguong)");
+  Serial.println("  'g' - Doc can 1 lan (kg)");
 #if ENABLE_NETWORK
-  Serial.println("  'q'          - Enter AP config mode");
+  Serial.println("  'q' - Enter AP config mode");
   Serial.print("  Web Interface: http://"); Serial.println(wifi_get_ip());
 #endif
-  Serial.println("  BT3 tap      - Toggle Idle <-> Info page");
+  Serial.println("  BT2 tap=re-weigh / hold 3s=tare | BT3 tap=page / hold 5s=AP");
   Serial.println("---------------------------------------\n");
 }
 
@@ -149,6 +160,10 @@ void loop() {
 #endif
 
   handle_serial_input();
+
+  // BT2: tap = can lai (override), giu 3s = tare
+  if (bt2_tapped())       start_weighing();
+  if (bt2_long_pressed()) { scale_tare(); Serial.println("[BT2] long-press -> tare"); }
 
   if (raw_debug_active && current_state == W_IDLE) {
     static unsigned long last_raw_print = 0;
@@ -173,36 +188,75 @@ void loop() {
 // =====================================================================
 // WEIGHING CONTROL
 // =====================================================================
-void start_weighing() {
-  if (weighing_in_progress) {
-    Serial.println("[Weighing] BUSY - Already weighing!");
-    return;
-  }
-  Serial.println("\n[Weighing] Starting weighing process...");
-  current_state = W_TARE_COUNTDOWN;
-  countdown_value = TARE_COUNTDOWN_SEC;
+void enter_settling() {
+  current_state = W_SETTLING;
   state_start_time = millis();
   weighing_in_progress = true;
-  last_weight = 0.0f;
+  settle_run = 0;
+  settle_have_prev = false;
+  settle_prev = 0.0f;
+  g_settle_progress = 0;
+  oled_set_page(OLED_WEIGHING);
+  Serial.println("\n[Weighing] Detected -> SETTLING");
 }
 
-void handle_serial_input() {
-  if (Serial.available() > 0) {
-    char cmd = Serial.read();
-    while (Serial.available() > 0) Serial.read();
+void finish_weighing(const char* status) {
+  current_state = W_COMPLETE;
+  state_start_time = millis();
+  weighing_in_progress = false;
+  occupied_since = millis();
+  stepoff_since = 0;
+  g_ask_stepoff = false;
+  Serial.printf("[Weighing] Complete: %.2f kg (%s)\n", last_weight, status);
 
-    if (cmd == 'w' || cmd == 'W' || cmd == '\n' || cmd == '\r') {
-      start_weighing();
-    } else if (cmd == 'r' || cmd == 'R') {
-      raw_debug_active = !raw_debug_active;
-      Serial.printf("[Debug] Continuous raw read: %s\n", raw_debug_active ? "ON" : "OFF");
-    }
+  OledContext c = {};
+  c.current_weight = last_weight;
+  c.is_stable = (strcmp(status, "stable") == 0);
+  c.claimed_username = NULL;   // TODO: claim username neu co
+  c.device_id = g_device_id.c_str();
+  oled_update_context(c);
+  oled_set_page(OLED_COMPLETE);
+
 #if ENABLE_NETWORK
-    else if (cmd == 'q' || cmd == 'Q') {
-      Serial.println("\n[System] Entering AP config mode...");
-      wifi_enter_ap();   // v2: non-blocking AP (giong BT3 long-press)
-    }
+  mqtt_publish_weight(last_weight, status);
 #endif
+}
+
+// Ep can lai (override): MQTT weigh / serial 'w' / BT2 tap. Cho phep tu bat ky state.
+void start_weighing() {
+  Serial.println("[Weighing] Force re-weigh (override)");
+  enter_settling();
+}
+
+// Dev console — 4 lenh
+void handle_serial_input() {
+  if (Serial.available() <= 0) return;
+  char cmd = Serial.read();
+  while (Serial.available() > 0) Serial.read();
+
+  switch (cmd) {
+    case 'w': case 'W':
+      start_weighing();                        // can ngay (override)
+      break;
+    case 't': case 'T':
+      scale_tare();                            // re-zero baseline
+      Serial.println("[Dev] Tare done");
+      break;
+    case 'r': case 'R':
+      raw_debug_active = !raw_debug_active;     // do nguong
+      Serial.printf("[Dev] Raw read: %s\n", raw_debug_active ? "ON" : "OFF");
+      break;
+    case 'g': case 'G':
+      Serial.printf("[Dev] Weight: %.3f kg\n", scale_get_weight_n(WEIGHT_SAMPLES));
+      break;
+#if ENABLE_NETWORK
+    case 'q': case 'Q':
+      Serial.println("[Dev] Enter AP config mode");
+      wifi_enter_ap();
+      break;
+#endif
+    default:
+      break;
   }
 }
 
@@ -210,91 +264,79 @@ void handle_serial_input() {
 // STATE MACHINE
 // =====================================================================
 void process_state_machine() {
-  unsigned long now = millis();
-  unsigned long elapsed = now - state_start_time;
+  uint32_t now = millis();
+
+  // Poll non-blocking: 1 mau moi POLL_INTERVAL_MS
+  if (now - last_poll_ms < POLL_INTERVAL_MS) return;
+  last_poll_ms = now;
+  if (!scale_is_ready_check()) return;
+  float w = scale_get_weight_n(1);
 
   switch (current_state) {
     case W_IDLE:
-      // OLED tu o IDLE/INFO page (user nav). Khong can update.
-      break;
-
-    case W_TARE_COUNTDOWN:
-      if (elapsed >= 1000) {
-        countdown_value--;
-        if (countdown_value > 0) {
-          Serial.print("[Tare Countdown] "); Serial.println(countdown_value);
-          state_start_time = now;
+      if (w < WEIGHT_THRESHOLD_KG) {
+        // Auto-zero: drift gan-0 keo dai -> tare lai
+        if (fabs(w) > 0.1f) {
+          if (idle_drift_since == 0) idle_drift_since = now;
+          else if (now - idle_drift_since >= IDLE_REZERO_MS) {
+            scale_tare();
+            idle_drift_since = 0;
+            Serial.println("[Weighing] Idle auto-zero (re-tare)");
+          }
         } else {
-          Serial.println("[Countdown] 0 - Taring now!\n");
-          current_state = W_TARING;
-          state_start_time = now;
+          idle_drift_since = 0;
         }
-      }
-      break;
-
-    case W_TARING:
-      scale_tare();
-      Serial.println("[Weighing] Tare complete. Place item on scale.\n");
-      current_state = W_WEIGH_COUNTDOWN;
-      countdown_value = 5;
-      state_start_time = now;
-      break;
-
-    case W_WEIGH_COUNTDOWN:
-      if (elapsed >= 1000) {
-        countdown_value--;
-        if (countdown_value > 0) {
-          Serial.print("[Place Item] "); Serial.println(countdown_value);
-          state_start_time = now;
-        } else {
-          Serial.println("[Place Item] Weighing now...\n");
-          current_state = W_WEIGHING;
-          state_start_time = now;
-          // Chuyen OLED sang trang WEIGHING
-          oled_set_page(OLED_WEIGHING);
-        }
-      }
-      break;
-
-    case W_WEIGHING:
-      if (elapsed < STABILIZATION_TIME) {
-        // Update progress bar via stable_count derived tu elapsed
-        // Map 0..STABILIZATION_TIME -> 0..5 segment
-        // (context update lam o update_oled_context_live)
       } else {
-        Serial.println("[Weighing] Reading weight...");
-        last_weight = scale_get_weight();
-        Serial.print("[Result] Weight: ");
-        Serial.print(last_weight, 2);
-        Serial.println(" kg");
-        Serial.println("[Weighing] Complete!\n");
-
-        // Push COMPLETE context + chuyen OLED
-        OledContext c = {};
-        c.current_weight = last_weight;
-        c.is_stable = true;
-        c.claimed_username = NULL;   // TODO Phase 6+: claim mechanism
-        c.device_id = g_device_id.c_str();
-        oled_update_context(c);
-        oled_set_page(OLED_COMPLETE);
-
-        current_state = W_COMPLETE;
-        state_start_time = now;
+        idle_drift_since = 0;
+        enter_settling();                       // phat hien vat
       }
       break;
 
-    case W_COMPLETE:
-      // OLED tu chuyen ve IDLE sau 3s (handled in oled_render)
-      // O day cho 5s de publish MQTT roi reset state
-      if (elapsed >= 5000) {
+    case W_SETTLING: {
+      last_weight = w;                          // live cho OLED
+      if (w < WEIGHT_THRESHOLD_KG) {            // false-trigger (cham nhe roi bo)
+        current_state = W_IDLE;
+        oled_set_page(OLED_IDLE);
+        break;
+      }
+      if (w > MAX_REASONABLE_KG) {              // ngoai dai -> reject
 #if ENABLE_NETWORK
-        mqtt_publish_weight(last_weight, "stable");
+        mqtt_publish_device_log("info", "OUT_OF_RANGE", "weight > max");
 #endif
         current_state = W_IDLE;
-        weighing_in_progress = false;
-        Serial.println("---------------------------------------");
-        Serial.println("Ready for next weighing (press 'w' or use web)");
-        Serial.println("---------------------------------------\n");
+        oled_set_page(OLED_IDLE);
+        break;
+      }
+      // On dinh dong: |delta| 2 mau lien tiep
+      if (settle_have_prev && fabs(w - settle_prev) <= NOISE_BAND_KG) settle_run++;
+      else settle_run = 1;
+      settle_prev = w;
+      settle_have_prev = true;
+      g_settle_progress = (settle_run >= STABLE_COUNT) ? 5
+                          : (uint8_t)(settle_run * 5 / STABLE_COUNT);
+
+      bool stable  = (settle_run >= STABLE_COUNT);
+      bool timeout = (now - state_start_time >= MAX_SETTLE_MS);
+      if (stable || timeout) {
+        last_weight = scale_get_weight_n(WEIGHT_SAMPLES);   // chot: trung binh nhieu mau
+        finish_weighing(stable ? "stable" : "unstable");
+      }
+      break;
+    }
+
+    case W_COMPLETE:
+      if (w < STEPOFF_THRESHOLD_KG) {           // da buoc xuong
+        if (stepoff_since == 0) stepoff_since = now;
+        else if (now - stepoff_since >= STEPOFF_DEBOUNCE_MS) {
+          scale_tare();                         // re-zero cho luot ke
+          g_ask_stepoff = false;
+          current_state = W_IDLE;
+          oled_set_page(OLED_IDLE);
+          Serial.println("[Weighing] Stepped off -> IDLE (ready)");
+        }
+      } else {                                   // con nguoi dung
+        stepoff_since = 0;
+        if (now - occupied_since >= OCCUPIED_PROMPT_MS) g_ask_stepoff = true;
       }
       break;
   }
@@ -309,23 +351,14 @@ void process_state_machine() {
 void update_oled_context_live() {
   OledContext c = {};
 
-  // Weight + stable progress
+  // Weight + progress
   c.current_weight = last_weight;
-  if (current_state == W_WEIGHING) {
-    uint32_t elapsed = millis() - state_start_time;
-    // Map elapsed [0..STABILIZATION_TIME] -> stable_count [0..5]
-    uint32_t step = STABILIZATION_TIME / 5;
-    if (step == 0) step = 1;
-    c.stable_count = elapsed / step;
-    if (c.stable_count > 5) c.stable_count = 5;
-    // Read current weight live cho hien thi (khong block, dung last_weight cache)
-    if (scale_is_ready_check()) {
-      c.current_weight = scale_get_weight();
-      last_weight = c.current_weight;  // cache cho COMPLETE
-    }
+  if (current_state == W_SETTLING) {
+    c.stable_count = g_settle_progress;        // 0..5 (do state machine tinh)
   } else if (current_state == W_COMPLETE) {
     c.is_stable = true;
     c.claimed_username = NULL;
+    c.ask_stepoff = g_ask_stepoff;
   }
 
   c.device_id = g_device_id.c_str();
