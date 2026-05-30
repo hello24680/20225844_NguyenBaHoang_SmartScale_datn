@@ -102,6 +102,12 @@ float scale_get_weight() {
   return weight;
 }
 
+float scale_get_weight_n(uint8_t samples) {
+  if (!initialized || !scale.is_ready()) return 0.0f;
+  if (samples < 1) samples = 1;
+  return scale.get_units(samples);   // get_units đã trừ offset (tare)
+}
+
 long scale_read_raw() {
   if (!initialized || !scale.is_ready()) return 0;
   return scale.read();

@@ -22,6 +22,9 @@ void scale_tare();
 // Get current weight reading
 float scale_get_weight();
 
+// Đọc cân với N mẫu, KHÔNG in debug (poll auto-detect: N=1; chốt số: N=WEIGHT_SAMPLES)
+float scale_get_weight_n(uint8_t samples);
+
 // Read raw ADC once (no averaging) — for hardware debug
 long scale_read_raw();
 
