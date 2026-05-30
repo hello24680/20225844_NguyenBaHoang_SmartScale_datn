@@ -51,6 +51,19 @@
 #define WEIGHT_SAMPLES      10          // Number of samples to average for each reading (increased for stability)
 #define STABILIZATION_TIME  3000        // Time to wait for scale stabilization after placing item (ms)
 
+// ===== AUTO-DETECT WEIGHING (F-CORE-01) =====
+#define WEIGHT_THRESHOLD_KG    0.5f     // ngưỡng phát hiện có vật/người (cũng = MIN hợp lệ)
+#define NOISE_BAND_KG          0.05f    // |delta| 2 mẫu liên tiếp <= đây => coi là ổn định
+#define STABLE_COUNT           5        // số mẫu liên tiếp trong band -> chốt số
+#define POLL_INTERVAL_MS       150      // giãn cách poll khi IDLE/SETTLING/COMPLETE
+#define MAX_SETTLE_MS          8000     // quá hạn chưa ổn -> publish "unstable"
+#define STEPOFF_THRESHOLD_KG   0.25f    // < ngưỡng này coi như đã bước xuống
+#define STEPOFF_DEBOUNCE_MS    1500     // giữ gần-0 đủ lâu mới reset/re-zero
+#define OCCUPIED_PROMPT_MS     60000    // 1 phút đứng yên -> OLED nhắc bước xuống
+#define MAX_REASONABLE_KG      250.0f   // vượt -> reject (vật rơi/sự cố)
+#define IDLE_REZERO_MS         30000    // idle drift gần-0 kéo dài -> tự tare lại
+#define BT2_LONGPRESS_MS       3000     // giữ BT2 = tare
+
 // ===== WIFI / AP / OFFLINE TIMINGS =====
 #define STA_CONNECT_TIMEOUT_MS      15000   // STA first-try timeout
 #define DEFAULT_CONNECT_TIMEOUT_MS  10000   // fallback DEFAULT_WIFI (dev)
