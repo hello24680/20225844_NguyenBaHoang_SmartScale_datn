@@ -186,15 +186,13 @@ void showComplete(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.setFont(u8g2_font_7x13_mf);
   u8g2.drawStr(wx + wbw + 4, 40, "kg");
 
-  // Dòng dưới: nhắc bước xuống (nếu đứng quá lâu) hoặc claim status
+  // Dòng dưới: CHỈ nhắc bước xuống khi đứng quá lâu.
+  // OLED không quan tâm đã lưu hay chưa (không hiển thị claim/saved status).
   u8g2.drawHLine(0, 50, 128);
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(0, 62);
   if (ctx.ask_stepoff) {
+    u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
+    u8g2.setCursor(0, 62);
     u8g2.print("Moi buoc xuong");        // không dấu, vừa màn 128px
-  } else {
-    u8g2.print("Đã lưu: ");
-    u8g2.print(ctx.claimed_username ? ctx.claimed_username : "khách");
   }
 }
 
