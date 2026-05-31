@@ -11,17 +11,17 @@ datasource db {
 
 // ============ AUTH ============
 model User {
-  id              Int       @id @default(autoincrement())
-  email           String    @unique @db.VarChar(150)
-  passwordHash    String    @map("password_hash") @db.VarChar(255)
-  name            String    @db.VarChar(100)
-  role            String    @default("user") @db.VarChar(20)        // "user" | "admin"
-  defaultDeviceId String?   @map("default_device_id") @db.VarChar(100)
-  lastLogin       DateTime? @map("last_login") @db.Timestamp(6)
+  id                 Int       @id @default(autoincrement())
+  email              String    @unique @db.VarChar(150)
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  name               String    @db.VarChar(100)
+  role               String    @default("user") @db.VarChar(20) // "user" | "admin"
+  defaultDeviceId    String?   @map("default_device_id") @db.VarChar(100)
+  lastLogin          DateTime? @map("last_login") @db.Timestamp(6)
   resetCode          String?   @map("reset_code") @db.VarChar(10)
   resetCodeExpiresAt DateTime? @map("reset_code_expires_at") @db.Timestamp(6)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt       DateTime  @updatedAt        @map("updated_at") @db.Timestamp(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
 
   info    UserInfo?
   weights WeightRecord[]
@@ -35,11 +35,11 @@ model UserInfo {
   id        Int       @id @default(autoincrement())
   userId    Int       @unique @map("user_id")
   avatarUrl String?   @map("avatar_url") @db.Text
-  coverUrl  String?   @map("cover_url")  @db.Text
+  coverUrl  String?   @map("cover_url") @db.Text
   phone     String?   @db.VarChar(30)
   location  String?   @db.VarChar(100)
   bio       String?   @db.Text
-  gender    String?   @db.VarChar(10)              // "male" | "female" | "other"
+  gender    String?   @db.VarChar(10) // "male" | "female" | "other"
   birthDate DateTime? @map("birth_date") @db.Date
   heightCm  Float?    @map("height_cm")
 
@@ -60,9 +60,9 @@ model Device {
 
   // Sync tracking — chờ ESP32 ACK qua MQTT sau khi admin update config/wifi
   configPendingSince DateTime? @map("config_pending_since") @db.Timestamp(6)
-  configSyncedAt     DateTime? @map("config_synced_at")     @db.Timestamp(6)
-  wifiPendingSince   DateTime? @map("wifi_pending_since")   @db.Timestamp(6)
-  wifiSyncedAt       DateTime? @map("wifi_synced_at")       @db.Timestamp(6)
+  configSyncedAt     DateTime? @map("config_synced_at") @db.Timestamp(6)
+  wifiPendingSince   DateTime? @map("wifi_pending_since") @db.Timestamp(6)
+  wifiSyncedAt       DateTime? @map("wifi_synced_at") @db.Timestamp(6)
   wifiSyncFailed     Boolean   @default(false) @map("wifi_sync_failed")
 
   // QR rotation — admin có thể đổi mã claim để revoke QR cũ.
@@ -70,8 +70,8 @@ model Device {
   claimSecret    String?   @map("claim_secret") @db.VarChar(64)
   claimRotatedAt DateTime? @map("claim_rotated_at") @db.Timestamp(6)
 
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt  DateTime @updatedAt        @map("updated_at") @db.Timestamp(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
 
   weights WeightRecord[]
   logs    DeviceLog[]
@@ -88,7 +88,7 @@ model ClaimTicket {
   expiresAt DateTime @map("expires_at") @db.Timestamp(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
 
-  user   User   @relation(fields: [userId],   references: [id],       onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   device Device @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
 
   @@index([deviceId, expiresAt])
@@ -103,10 +103,12 @@ model WeightRecord {
   timestamp DateTime @default(now()) @db.Timestamp(6)
   deviceId  String   @map("device_id") @db.VarChar(100)
   userId    Int?     @map("user_id")
+  seq       Int?
 
   device Device @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
-  user   User?  @relation(fields: [userId],   references: [id],       onDelete: SetNull)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@unique([deviceId, seq])
   @@index([userId])
   @@index([deviceId])
   @@index([timestamp(sort: Desc)])
