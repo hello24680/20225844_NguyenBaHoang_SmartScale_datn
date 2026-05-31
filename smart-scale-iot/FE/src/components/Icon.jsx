@@ -11,7 +11,17 @@ import {
   UserPlus,
   LogOut,
   Loader2,
-  Menu
+  Menu,
+  Eye,
+  EyeOff,
+  KeyRound,
+  ShieldCheck,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Send,
+  AlertCircle
 } from 'lucide-react';
 
 const iconMap = {
@@ -28,6 +38,16 @@ const iconMap = {
   logout: LogOut,
   loader: Loader2,
   menu: Menu,
+  eye: Eye,
+  eye_off: EyeOff,
+  key_round: KeyRound,
+  shield_check: ShieldCheck,
+  arrow_right: ArrowRight,
+  arrow_left: ArrowLeft,
+  check_circle: CheckCircle2,
+  circle: Circle,
+  send: Send,
+  alert_circle: AlertCircle,
 };
 
 export const Icon = ({ name, className = "", size = 20 }) => {
