@@ -10,14 +10,18 @@ export const Sidebar = () => {
 
   const userName = user?.name || 'Smart Scale';
   const userAvatar = user?.info?.avatarUrl || DEFAULT_AVATAR;
-  const userRole = user?.role === 'admin' ? 'Admin' : 'Member';
+  const isAdmin = user?.role === 'admin';
+  const userRole = isAdmin ? 'Admin' : 'Member';
 
   const navItems = [
     { path: '/', icon: 'dashboard', label: 'Dashboard', end: true },
     { path: '/history', icon: 'history', label: 'History Log' },
     { path: '/profile', icon: 'account_circle', label: 'User Profile' },
-    { path: '/settings', icon: 'settings', label: 'Device Settings' },
+    { path: '/settings', icon: 'settings', label: 'Settings' },
+    { path: '/admin/analytics', icon: 'monitoring', label: 'Analytics', adminOnly: true },
+    { path: '/admin/devices', icon: 'memory', label: 'Devices', adminOnly: true },
   ];
+  const visibleItems = navItems.filter((item) => !item.adminOnly || isAdmin);
 
   const handleLogout = async () => {
     await logout();
@@ -45,7 +49,7 @@ export const Sidebar = () => {
 
         {/* Nav */}
         <nav className="flex flex-col gap-2">
-          {navItems.map((item) => (
+          {visibleItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

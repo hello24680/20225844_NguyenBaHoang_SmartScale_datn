@@ -7,6 +7,9 @@
 
 @plugin "daisyui";
 
+/* dark: theo class .dark trên <html> (thay vì prefers-color-scheme) — để toggle theme điều khiển được toàn bộ dark: hiện có */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Custom scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;

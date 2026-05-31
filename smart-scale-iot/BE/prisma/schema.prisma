@@ -16,6 +16,7 @@ model User {
   passwordHash       String    @map("password_hash") @db.VarChar(255)
   name               String    @db.VarChar(100)
   role               String    @default("user") @db.VarChar(20) // "user" | "admin"
+  notifyByEmail      Boolean   @default(false) @map("notify_by_email") // bật/tắt nhận email khi cân
   defaultDeviceId    String?   @map("default_device_id") @db.VarChar(100)
   lastLogin          DateTime? @map("last_login") @db.Timestamp(6)
   resetCode          String?   @map("reset_code") @db.VarChar(10)
@@ -57,6 +58,8 @@ model Device {
   caliFactor Float    @default(20498.12) @map("cali_factor")
   offset     Int      @default(0)
   lastSeen   DateTime @default(now()) @map("last_seen") @db.Timestamp(6)
+  rssi       Int?     // dBm — cường độ wifi gần nhất (từ heartbeat)
+  uptimeSec  Int?     @map("uptime_sec") // số giây thiết bị đã chạy (từ heartbeat)
 
   // Sync tracking — chờ ESP32 ACK qua MQTT sau khi admin update config/wifi
   configPendingSince DateTime? @map("config_pending_since") @db.Timestamp(6)

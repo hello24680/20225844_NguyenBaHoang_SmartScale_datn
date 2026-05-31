@@ -147,7 +147,12 @@ const handleHeartbeat = async (data) => {
 
   await prisma.device.update({
     where: { deviceId },
-    data: { lastSeen: new Date(), status: 'online' },
+    data: {
+      lastSeen: new Date(),
+      status: 'online',
+      ...(data.rssi !== undefined && { rssi: parseInt(data.rssi) }),
+      ...(data.uptime !== undefined && { uptimeSec: parseInt(data.uptime) }),
+    },
   });
   // Verbose log only at uptime % 600s (≈ mỗi 10 heartbeat) để đỡ noise
   if (data.uptime && data.uptime % 600 < 60) {

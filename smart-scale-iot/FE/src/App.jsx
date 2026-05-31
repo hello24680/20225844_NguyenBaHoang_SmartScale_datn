@@ -5,7 +5,9 @@ import { Sidebar } from './components/Sidebar';
 import { Icon } from './components/Icon';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { PreferencesProvider } from './contexts/PreferencesContext';
 import { useAuth } from './hooks/useAuth';
+import { usePreferences } from './hooks/usePreferences';
 import { weightService } from './services/weightService';
 import { deviceService } from './services/deviceService';
 import { setActiveDeviceId } from './services/mqttService';
@@ -32,7 +34,7 @@ function AppContent() {
   const [deviceInfo, setDeviceInfo] = useState({
     deviceId: '', name: '', status: 'Offline', lastSync: 0, caliFactor: 0, offset: 0
   });
-  const [unit, setUnit] = useState('kg');
+  const { unit, setUnit } = usePreferences();
 
   const handleMqttWeightReceived = (data) => {
     const record = transformMqttWeightData(data);
@@ -125,9 +127,11 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <ToastProvider>
-          <AppContent />
-        </ToastProvider>
+        <PreferencesProvider>
+          <ToastProvider>
+            <AppContent />
+          </ToastProvider>
+        </PreferencesProvider>
       </AuthProvider>
     </BrowserRouter>
   );

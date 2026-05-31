@@ -12,7 +12,14 @@ require('dotenv').config();
 const mqtt = require('mqtt');
 const prisma = require('../config/prisma.client');
 const { MQTT } = require('../config/constants');
-const { handleWeight, handleConfigData } = require('./handlers');
+const {
+  handleWeight,
+  handleConfigAck,
+  handleWifiAck,
+  handleDeviceLog,
+  handleHeartbeat,
+  handleConfigData,
+} = require('./handlers');
 
 const broker = process.env.MQTT_BROKER || 'broker.hivemq.com';
 const port = process.env.MQTT_PORT || 1883;
@@ -49,14 +56,12 @@ client.on('message', async (topic, message) => {
 
   try {
     switch (data.type) {
-      case 'weight':
-        return await handleWeight(data);
-      case 'config_data':
-        return await handleConfigData(data);
-      case 'config_ack':
-      case 'wifi_ack':
-        console.log(`[Worker] ACK ${data.type}:`, data.message || '');
-        return;
+      case 'weight':       return await handleWeight(data);
+      case 'config_ack':   return await handleConfigAck(data);
+      case 'wifi_ack':     return await handleWifiAck(data);
+      case 'device_log':   return await handleDeviceLog(data);
+      case 'heartbeat':    return await handleHeartbeat(data);
+      case 'config_data':  return await handleConfigData(data); // legacy boot snapshot
       default:
         // Backward compat: packet không có "type" mà có "weight" → coi như weight
         if (data.weight !== undefined) return await handleWeight(data);

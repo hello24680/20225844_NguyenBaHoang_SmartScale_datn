@@ -4,7 +4,7 @@
  */
 
 // Calibration factor mặc định của loadcell HX711 (khớp default trong schema.prisma)
-const DEFAULT_CALI_FACTOR = -20498.12;
+const DEFAULT_CALI_FACTOR = 20498.12;
 
 // Thiết bị coi là "online" nếu lastSeen nằm trong khoảng này (5 phút)
 const DEVICE_OFFLINE_THRESHOLD_MS = 5 * 60 * 1000;

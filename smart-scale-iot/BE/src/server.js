@@ -5,6 +5,7 @@ const { prisma } = require('./config');
 const { API_PREFIX } = require('./config/constants');
 const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
+const mqttPublisher = require('./lib/mqttPublisher');
 
 const PORT = process.env.PORT || 3000;
 
@@ -55,6 +56,9 @@ const startServer = async () => {
   try {
     // Test database
     await testDatabaseConnection();
+
+    // Init MQTT publisher (publish-only, for admin REST → ESP32 cmd)
+    mqttPublisher.init();
 
     // Start HTTP server
     app.listen(PORT, () => {

@@ -37,6 +37,14 @@ export const apiClient = {
   delete: (endpoint)        => instance.delete(endpoint).then(unwrap),
 };
 
+// Raw — không unwrap, dùng cho endpoint trả về JSON shape khác (claim/admin)
+export const apiClientRaw = {
+  get:    (endpoint, opts)        => instance.get(endpoint, opts).then((r) => r.data),
+  post:   (endpoint, body, opts)  => instance.post(endpoint, body, opts).then((r) => r.data),
+  put:    (endpoint, body, opts)  => instance.put(endpoint, body, opts).then((r) => r.data),
+  delete: (endpoint, opts)        => instance.delete(endpoint, opts).then((r) => r.data),
+};
+
 export const setAuthToken = (token) => {
   if (token) localStorage.setItem('token', token);
   else localStorage.removeItem('token');

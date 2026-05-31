@@ -1,12 +1,10 @@
 import { RealTimeWeightCard } from '../components/dashboard/RealTimeWeightCard';
 import { WeightChart } from '../components/dashboard/WeightChart';
-import { DeviceInfoCard } from '../components/dashboard/DeviceInfoCard';
 import { HistoryTable } from '../components/dashboard/HistoryTable';
 
 export const Dashboard = ({
   currentRecord,
   chartData,
-  deviceInfo,
   history,
   unit,
   setUnit,
@@ -34,9 +32,6 @@ export const Dashboard = ({
 
       {/* Right Column - 1/3 width trên lg, full trên md+ */}
       <div className="md:col-span-2 lg:col-span-1 flex flex-col gap-4 md:gap-6">
-
-        {/* Device Info - Thông tin thiết bị */}
-        <DeviceInfoCard info={deviceInfo} />
 
         {/* History Table Widget - Bảng lịch sử */}
         <div className="flex-1">

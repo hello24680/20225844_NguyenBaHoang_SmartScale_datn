@@ -3,6 +3,8 @@ import { Dashboard } from '../pages/Dashboard';
 import { HistoryLog } from '../pages/HistoryLog';
 import { UserProfile } from '../pages/UserProfile';
 import { DeviceSettings } from '../pages/DeviceSettings';
+import { Settings } from '../pages/Settings';
+import { AdminAnalytics } from '../pages/AdminAnalytics';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
@@ -13,7 +15,6 @@ import { PrivateRoute } from '../components/PrivateRoute';
 export const AppRoutes = ({
   currentRecord,
   chartData,
-  deviceInfo,
   history,
   unit,
   setUnit,
@@ -35,7 +36,6 @@ export const AppRoutes = ({
           <Dashboard
             currentRecord={currentRecord}
             chartData={chartData}
-            deviceInfo={deviceInfo}
             history={history}
             unit={unit}
             setUnit={setUnit}
@@ -52,7 +52,15 @@ export const AppRoutes = ({
         <PrivateRoute><UserProfile /></PrivateRoute>
       } />
       <Route path="/settings" element={
-        <PrivateRoute><DeviceSettings /></PrivateRoute>
+        <PrivateRoute><Settings /></PrivateRoute>
+      } />
+
+      {/* Admin only */}
+      <Route path="/admin/analytics" element={
+        <PrivateRoute adminOnly><AdminAnalytics /></PrivateRoute>
+      } />
+      <Route path="/admin/devices" element={
+        <PrivateRoute adminOnly><DeviceSettings /></PrivateRoute>
       } />
 
       {/* Placeholder */}

@@ -4,7 +4,6 @@ import { ImageEditorModal } from '../components/userProfile/ImageEditorModal';
 import { ProfileHeader } from '../components/userProfile/ProfileHeader';
 import { AboutCard } from '../components/userProfile/AboutCard';
 import { BioSection } from '../components/userProfile/BioSection';
-import { AccountSettings } from '../components/userProfile/AccountSettings';
 
 export const UserProfile = () => {
   const [isEditing, setIsEditing] = useState(false);
@@ -62,10 +61,6 @@ export const UserProfile = () => {
     }
   };
 
-  const handleDeleteAccount = () => {
-    console.log('Delete account requested');
-  };
-
   if (loading) {
     return (
       <div className="w-full max-w-5xl mx-auto flex items-center justify-center min-h-screen">
@@ -84,7 +79,7 @@ export const UserProfile = () => {
 
   return (
     <div className="w-full max-w-5xl mx-auto animate-in fade-in duration-500 pb-10">
-      <ImageEditorModal 
+      <ImageEditorModal
         isOpen={isEditingImages}
         tempImageUrls={tempImageUrls}
         setTempImageUrls={setTempImageUrls}
@@ -103,7 +98,7 @@ export const UserProfile = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1 space-y-6">
-          <AboutCard 
+          <AboutCard
             userData={userData}
             isEditing={isEditing}
             setUserData={setUserData}
@@ -111,16 +106,10 @@ export const UserProfile = () => {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
-          <BioSection 
+          <BioSection
             userData={userData}
             isEditing={isEditing}
             setUserData={setUserData}
-          />
-
-          <AccountSettings 
-            userData={userData}
-            setUserData={setUserData}
-            onDeleteAccount={handleDeleteAccount}
           />
         </div>
       </div>
