@@ -36,4 +36,34 @@ const me = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, logout, me };
+// POST /api/v1/auth/forgot-password — body { email }
+const forgotPassword = async (req, res) => {
+  try {
+    await authService.forgotPassword(req.body);
+    res.json({ success: true, message: 'Nếu email tồn tại, mã đặt lại đã được gửi.' });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// POST /api/v1/auth/verify-reset-code — body { email, code }
+const verifyResetCode = async (req, res) => {
+  try {
+    const data = await authService.verifyResetCode(req.body);
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// POST /api/v1/auth/reset-password — body { email, code, newPassword }
+const resetPassword = async (req, res) => {
+  try {
+    await authService.resetPassword(req.body);
+    res.json({ success: true, message: 'Đổi mật khẩu thành công.' });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { register, login, logout, me, forgotPassword, verifyResetCode, resetPassword };
