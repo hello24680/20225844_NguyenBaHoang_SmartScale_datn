@@ -901,7 +901,7 @@ static void handleCaptive() {
 void wifi_enter_ap() {
   Serial.println("[WiFi] === AP MODE ===");
   wifi_stop_weigh_server();
-  if (!LittleFS.begin(true)) Serial.println("[FS] LittleFS mount FAILED");
+  // LittleFS đã mount 1 lần trong setup() (main.cpp) — KHÔNG remount ở đây (tránh hỏng FS).
 
   WiFi.mode(WIFI_AP_STA);    // AP_STA: /scan + /save test-connect can STA
   String mac = device_get_config().deviceId;       // 12 hex

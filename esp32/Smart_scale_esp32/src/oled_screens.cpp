@@ -99,8 +99,15 @@ void showIdle(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
   drawCenteredUTF8(u8g2, 30, "Sẵn sàng");
 
-  // Hint "Bước lên cân" — co dau, dung font Vietnamese
-  drawCenteredUTF8(u8g2, 47, "Bước lên cân");
+  // Hint "Bước lên cân" — hoặc số record offline chưa gửi (nếu có)
+  if (ctx.buffered_count > 0) {
+    char obuf[24];
+    snprintf(obuf, sizeof(obuf), "Offline record: %d", ctx.buffered_count);
+    u8g2.setFont(u8g2_font_6x10_tf);
+    drawCenteredUTF8(u8g2, 47, obuf);
+  } else {
+    drawCenteredUTF8(u8g2, 47, "Bước lên cân");
+  }
 
   // Bottom bar
   u8g2.drawHLine(0, 53, 128);

@@ -30,7 +30,9 @@
 #if ENABLE_NETWORK
   #include "wifi_config.h"
   #include "mqtt_client.h"
+  #include "offline_buffer.h"
   #include <WiFi.h>
+  #include <LittleFS.h>
 #endif
 
 // =====================================================================
@@ -123,6 +125,8 @@ void setup() {
   }
 
 #if ENABLE_NETWORK
+  if (!LittleFS.begin(true)) Serial.println("[FS] LittleFS mount FAILED");
+  buffer_init();  // recover /buffer.jsonl (sau khi mount)
   wifi_setup();   // non-blocking: STA try, hoac AP neu first-boot/force_ap
   mqtt_init();    // mqtt_connect() goi trong mqtt_loop khi WiFi len
 #else
@@ -156,6 +160,7 @@ void loop() {
   if (wifi_is_connected()) {
     wifi_handle_weigh_server();
     mqtt_loop();
+    if (mqtt_is_connected()) buffer_replay_tick();     // gửi lại record offline
   }
 #endif
 
@@ -218,7 +223,12 @@ void finish_weighing(const char* status) {
   oled_set_page(OLED_COMPLETE);
 
 #if ENABLE_NETWORK
-  mqtt_publish_weight(last_weight, status);
+  if (mqtt_is_connected()) {
+    mqtt_publish_weight(last_weight, status);          // online → gửi live
+  } else {
+    buffer_append(last_weight, status);                // offline → buffer
+    Serial.println("[Weighing] Offline -> buffered");
+  }
 #endif
 }
 
@@ -373,6 +383,7 @@ void update_oled_context_live() {
   if (c.wifi_connected) { s_ssid = WiFi.SSID(); c.wifi_ssid = s_ssid.c_str(); }
   else                  { c.wifi_ssid = NULL; }
   c.local_ip = WiFi.localIP();
+  c.buffered_count = buffer_pending();
 #else
   c.wifi_connected = false;
   c.wifi_rssi = -127;
