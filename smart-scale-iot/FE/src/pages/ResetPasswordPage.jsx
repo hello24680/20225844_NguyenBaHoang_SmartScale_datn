@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { authService } from '../services/authService';
+import { useToast } from '../hooks/useToast';
 
 const OTP_LEN = 4;
 const RESEND_SECONDS = 60;
@@ -10,6 +11,7 @@ export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const email = searchParams.get('email') || '';
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [step, setStep] = useState('otp'); // 'otp' | 'reset'
   const [otp, setOtp] = useState(Array(OTP_LEN).fill(''));
@@ -17,7 +19,6 @@ export const ResetPasswordPage = () => {
   const [confirm, setConfirm] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [timer, setTimer] = useState(RESEND_SECONDS);
   const inputs = useRef([]);
@@ -71,8 +72,8 @@ export const ResetPasswordPage = () => {
     setLoading(true);
     try {
       await authService.resetPassword(email, code, password);
-      setSuccess('Đổi mật khẩu thành công! Đang chuyển về đăng nhập...');
-      setTimeout(() => navigate('/login'), 1500);
+      toast.success('Đổi mật khẩu thành công!');
+      setTimeout(() => navigate('/login'), 1200);
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Đổi mật khẩu thất bại');
     } finally {
@@ -85,6 +86,7 @@ export const ResetPasswordPage = () => {
     setError('');
     try {
       await authService.forgotPassword(email);
+      toast.info('Đã gửi lại mã mới');
       setOtp(Array(OTP_LEN).fill(''));
       setTimer(RESEND_SECONDS);
       inputs.current[0]?.focus();
@@ -115,7 +117,6 @@ export const ResetPasswordPage = () => {
           </div>
 
           {error && <div className="alert alert-error text-sm py-2 mb-2">{error}</div>}
-          {success && <div className="alert alert-success text-sm py-2 mb-2">{success}</div>}
 
           {/* BƯỚC 1: OTP */}
           {step === 'otp' && (

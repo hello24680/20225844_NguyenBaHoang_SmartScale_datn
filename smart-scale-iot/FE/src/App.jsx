@@ -4,6 +4,7 @@ import { AppRoutes } from './routes';
 import { Sidebar } from './components/Sidebar';
 import { Icon } from './components/Icon';
 import { AuthProvider } from './contexts/AuthContext';
+import { ToastProvider } from './contexts/ToastContext';
 import { useAuth } from './hooks/useAuth';
 import { weightService } from './services/weightService';
 import { deviceService } from './services/deviceService';
@@ -124,7 +125,9 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppContent />
+        <ToastProvider>
+          <AppContent />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

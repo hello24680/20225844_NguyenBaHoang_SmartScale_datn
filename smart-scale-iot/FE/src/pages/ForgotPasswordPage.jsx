@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { authService } from '../services/authService';
+import { useToast } from '../hooks/useToast';
 
 export const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const toast = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -15,6 +17,7 @@ export const ForgotPasswordPage = () => {
     setLoading(true);
     try {
       await authService.forgotPassword(email);
+      toast.success('Đã gửi mã xác nhận tới email của bạn');
       navigate(`/reset-password?email=${encodeURIComponent(email)}`);
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Gửi mã thất bại');
