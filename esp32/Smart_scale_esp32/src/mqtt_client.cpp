@@ -298,6 +298,27 @@ void mqtt_publish_weight(float weight, const char* weightStatus) {
   }
 }
 
+bool mqtt_publish_weight_buffered(float weight, const char* weightStatus, uint32_t offlineSec, uint32_t seq) {
+  if (!mqttClient.connected()) return false;
+
+  DeviceConfig config = device_get_config();
+  StaticJsonDocument<256> doc;
+  doc["type"] = "weight";
+  doc["deviceId"] = config.deviceId;
+  doc["weight"] = serialized(String(weight, 3));
+  doc["weightStatus"] = weightStatus;
+  doc["offlineSec"] = offlineSec;   // thật (server backdate timestamp)
+  doc["seq"] = seq;                 // BE dedup theo (deviceId, seq)
+
+  String payload;
+  serializeJson(doc, payload);
+
+  bool ok = mqttClient.publish(topicData.c_str(), payload.c_str());  // PubSubClient = QoS0
+  if (ok) { Serial.print("[MQTT] >>> weight(replay): "); Serial.println(payload); }
+  else    { Serial.println("[MQTT] weight(replay) publish failed"); }
+  return ok;
+}
+
 void mqtt_publish_config_ack(bool success, const char* message) {
   if (!mqttClient.connected()) return;
 

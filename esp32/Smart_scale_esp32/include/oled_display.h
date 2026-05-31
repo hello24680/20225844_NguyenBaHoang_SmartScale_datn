@@ -40,6 +40,7 @@ struct OledContext {
   const char* wifi_ssid;
   IPAddress local_ip;
   bool ask_stepoff;              // true => COMPLETE hiện "Moi buoc xuong"
+  int buffered_count;            // số record offline chưa gửi (hiện ở IDLE)
 };
 
 // =========================================================================

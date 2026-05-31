@@ -72,4 +72,8 @@
 #define BT3_LONGPRESS_MS            5000    // giữ BT3 5s → AP
 #define ENABLE_DEFAULT_WIFI         1       // 1=dev (dùng DEFAULT_WIFI), 0=production
 
+// ===== OFFLINE BUFFER (F-WIFI-04) =====
+#define MAX_BUFFER_RECORDS   100     // record offline tối đa (đầy → drop oldest)
+#define REPLAY_THROTTLE_MS   150     // giãn cách gửi lại mỗi record khi replay (ms)
+
 #endif
