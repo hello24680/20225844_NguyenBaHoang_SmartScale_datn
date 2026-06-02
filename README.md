@@ -12,7 +12,7 @@ Hệ thống cân thông minh IoT là một giải pháp hoàn chỉnh kết h�
 
 ### Tính năng chính:
 - **Đo trọng lượng chính xác** với cảm biến Load Cell 200kg và module HX711 (ADC 24-bit)
-- **Hiển thị real-time** trên màn hình OLED SSD1306 (128x64)
+- **Hiển thị real-time** trên màn hình OLED SH1106 (128x64)
 - **Kết nối IoT** qua WiFi với cấu hình Captive Portal
 - **Truyền dữ liệu MQTT** theo thời gian thực đến server
 - **Dashboard web** với biểu đồ, lịch sử và quản lý thiết bị
@@ -34,7 +34,7 @@ Hệ thống được chia thành 3 thành phần chính:
 ### 1. **ESP32 Firmware** (Embedded C/C++)
 - Vi điều khiển: ESP32 DevKit V1
 - Cảm biến: HX711 + Load Cell 200kg
-- Hiển thị: OLED SSD1306 (I2C)
+- Hiển thị: OLED SH1106 (I2C)
 - Kết nối: WiFi 2.4GHz + MQTT Client
 - Framework: Arduino + PlatformIO
 
@@ -48,7 +48,7 @@ Hệ thống được chia thành 3 thành phần chính:
 - Framework: React 19 + Vite
 - UI Library: TailwindCSS + DaisyUI
 - Charts: Recharts
-- State Management: Zustand
+- State Management: React Context API
 - Real-time: MQTT WebSocket Client
 
 - Sơ đồ kiến trúc tổng quan:
@@ -70,7 +70,7 @@ Hệ thống phần cứng được xây dựng xung quanh vi điều khiển ES
 | **ESP32 DevKit V1** | Vi điều khiển 32-bit, WiFi/BLE | Xử lý trung tâm, điều phối các module, kết nối IoT |
 | **Load Cell 200kg** | Cảm biến trọng lượng điện trở | Chuyển đổi lực nén thành tín hiệu điện áp analog |
 | **HX711 Module** | ADC 24-bit chuyên dụng | Khuếch đại và chuyển đổi tín hiệu từ Load Cell |
-| **OLED SSD1306** | Màn hình 128x64, I2C | Hiển thị trọng lượng, trạng thái, menu cấu hình |
+| **OLED SH1106** | Màn hình 128x64, I2C | Hiển thị trọng lượng, trạng thái, menu cấu hình |
 | **Nguồn 5V** | Adapter hoặc USB | Cấp nguồn cho toàn bộ hệ thống |
 
 **Giao tiếp:**
@@ -136,9 +136,9 @@ FE/
 │   ├── services/
 │   │   ├── apiClient.js      # Axios instance
 │   │   └── weightService.js  # API calls cho weight data
-│   ├── hooks/
-│   │   └── useMqttWeight.js  # Custom hook cho MQTT real-time
-│   └── stores/               # Zustand state management
+│   ├── hooks/                # useAuth, usePreferences, useToast
+│   ├── contexts/             # React Context: Auth, Preferences, Toast
+│   └── i18n/                 # translations.js (en/vi)
 └── public/                   # Static assets
 ```
 
@@ -166,7 +166,7 @@ FE/
 
 > **Lưu ý**: Nếu đấu ngược A+ và A-, giá trị sẽ bị đảo dấu. Cần lấy giá trị tuyệt đối hoặc đổi chân.
 
-#### 2. OLED SSD1306 Display (I2C)
+#### 2. OLED SH1106 Display (I2C)
 | OLED Pin | ESP32 Pin | Ghi chú |
 |----------|-----------|---------|
 | VCC      | 5V      | Nguồn 5V |
@@ -273,7 +273,7 @@ cp .env.example .env
 # Chỉnh sửa .env với thông tin của bạn
 # DATABASE_URL="postgresql://user:password@localhost:5432/smart_scale"
 # MQTT_BROKER_URL="mqtt://broker.hivemq.com:1883"
-# PORT=3000
+# PORT=6767
 ```
 
 **Khởi tạo database:**
@@ -296,11 +296,11 @@ npm run dev
 npm start
 ```
 
-Server sẽ chạy tại: `http://localhost:3000`
+Server sẽ chạy tại: `http://localhost:6767`
 
 Test API:
 ```bash
-curl http://localhost:3000/
+curl http://localhost:6767/
 # Response: {"success": true, "message": "Smart Scale IoT Backend API..."}
 ```
 
@@ -329,7 +329,7 @@ npm install
 cp .env.example .env
 
 # Chỉnh sửa .env
-# VITE_API_BASE_URL=http://localhost:3000/api
+# VITE_API_URL=http://localhost:6767
 # VITE_MQTT_BROKER_URL=ws://broker.hivemq.com:8000/mqtt
 ```
 
