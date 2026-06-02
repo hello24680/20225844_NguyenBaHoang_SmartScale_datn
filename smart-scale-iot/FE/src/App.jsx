@@ -10,11 +10,8 @@ import { useAuth } from './hooks/useAuth';
 import { usePreferences } from './hooks/usePreferences';
 import { weightService } from './services/weightService';
 import { deviceService } from './services/deviceService';
-import { setActiveDeviceId } from './services/mqttService';
-import { ScaleStatus } from './constants/scaleConstants';
-import { transformMqttWeightData } from './utils/weightHandlers';
 
-const MAX_CHART_POINTS = 50;
+const POLL_INTERVAL_MS = 60000; // 1 phút (nút "Làm mới" để cập nhật ngay khi cần)
 
 function AppContent() {
   const { user, loading: authLoading } = useAuth();
@@ -26,43 +23,40 @@ function AppContent() {
     if (checkbox) checkbox.checked = false;
   }, [location.pathname]);
 
-  const [mqttCurrentWeight, setMqttCurrentWeight] = useState({
-    id: 'init', weight: 0, status: ScaleStatus.STABLE, timestamp: 0
-  });
   const [history, setHistory] = useState([]);
-  const [chartData, setChartData] = useState([]);
   const [deviceInfo, setDeviceInfo] = useState({
     deviceId: '', name: '', status: 'Offline', lastSync: 0, caliFactor: 0, offset: 0
   });
+  const [lastUpdated, setLastUpdated] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const { unit, setUnit } = usePreferences();
 
-  const handleMqttWeightReceived = (data) => {
-    const record = transformMqttWeightData(data);
-    setMqttCurrentWeight(record);
-  };
-
+  // 1 nguồn dữ liệu = DB (không còn MQTT FE). currentRecord = lượt mới nhất (history[0]).
   const loadData = async () => {
     try {
       const historyData = await weightService.getHistory();
       setHistory(historyData);
-      if (historyData.length > 0) {
-        setChartData(historyData.slice(0, MAX_CHART_POINTS).reverse());
-      }
-
       const deviceData = await deviceService.getInfo();
       setDeviceInfo(deviceData);
-      if (deviceData?.deviceId) setActiveDeviceId(deviceData.deviceId);
+      setLastUpdated(Date.now());
     } catch (error) {
       console.error('[App] Error loading data from BE:', error);
     }
   };
 
-  // Chỉ load data sau khi user đã login (các API protected)
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    setRefreshing(false);
+  };
+
+  // Load + poll mỗi 1 phút khi đã login
   useEffect(() => {
-    if (user) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      loadData();
-    }
+    if (!user) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData();
+    const id = setInterval(loadData, POLL_INTERVAL_MS);
+    return () => clearInterval(id);
   }, [user]);
 
   // Hydrate auth lần đầu — hiển thị spinner full screen
@@ -74,19 +68,21 @@ function AppContent() {
     );
   }
 
+  const currentRecord = history[0] || { weight: 0, status: 'stable', timestamp: 0 };
+
   const routesProps = {
-    currentRecord: mqttCurrentWeight,
-    chartData,
-    deviceInfo,
+    currentRecord,
     history,
+    deviceInfo,
     unit,
     setUnit,
-    onMqttWeightReceived: handleMqttWeightReceived,
-    onDataChange: loadData
+    lastUpdated,
+    onRefresh: handleRefresh,
+    refreshing,
+    onDataChange: loadData,
   };
 
-  // Chưa login: route system tự render LoginPage/RegisterPage (public);
-  // các route khác bị PrivateRoute redirect sang /login.
+  // Chưa login: route system tự render LoginPage/RegisterPage (public)
   if (!user) {
     return <AppRoutes {...routesProps} />;
   }

@@ -1,4 +1,5 @@
 import { Icon } from '../Icon';
+import { usePreferences } from '../../hooks/usePreferences';
 
 const Kpi = ({ icon, label, value, sub }) => (
   <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 flex items-center gap-4">
@@ -13,11 +14,14 @@ const Kpi = ({ icon, label, value, sub }) => (
   </div>
 );
 
-export const KpiCards = ({ data }) => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    <Kpi icon="scale"      label="Total Records"    value={data.totalRecords} />
-    <Kpi icon="today"      label="Today Records"    value={data.todayRecords} />
-    <Kpi icon="group"      label="Registered Users" value={data.totalUsers} />
-    <Kpi icon="device_hub" label="Devices Online"   value={`${data.devicesOnline}/${data.devicesTotal}`} />
-  </div>
-);
+export const KpiCards = ({ data }) => {
+  const { t } = usePreferences();
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <Kpi icon="scale"      label={t('kpi.totalRecords')}  value={data.totalRecords} />
+      <Kpi icon="today"      label={t('kpi.todayRecords')}  value={data.todayRecords} />
+      <Kpi icon="group"      label={t('kpi.users')}         value={data.totalUsers} />
+      <Kpi icon="device_hub" label={t('kpi.devicesOnline')} value={`${data.devicesOnline}/${data.devicesTotal}`} />
+    </div>
+  );
+};

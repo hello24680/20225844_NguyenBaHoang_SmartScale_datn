@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../services/adminService';
 import { useToast } from '../hooks/useToast';
+import { usePreferences } from '../hooks/usePreferences';
 import { KpiCards } from '../components/admin/KpiCards';
 import { WeightTrendChart } from '../components/admin/WeightTrendChart';
 import { GuestUserDonut } from '../components/admin/GuestUserDonut';
@@ -10,6 +11,7 @@ import { RecentActivityTable } from '../components/admin/RecentActivityTable';
 
 export const AdminAnalytics = () => {
   const toast = useToast();
+  const { t } = usePreferences();
   const [overview, setOverview] = useState(null);
   const [trend, setTrend] = useState([]);
   const [range, setRange] = useState(7);
@@ -34,7 +36,7 @@ export const AdminAnalytics = () => {
       setDevices(dv);
       setActivity(ac);
       if (dv[0]) setSelDevice(dv[0].deviceId);
-    }).catch(() => toast.error('Không tải được dữ liệu thống kê'))
+    }).catch(() => toast.error(t('analytics.loadFailed')))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -57,12 +59,12 @@ export const AdminAnalytics = () => {
     return <div className="flex justify-center py-20"><span className="loading loading-spinner loading-lg text-primary" /></div>;
   }
   if (!overview) {
-    return <div className="text-center text-red-500 py-20">Lỗi tải dữ liệu thống kê</div>;
+    return <div className="text-center text-red-500 py-20">{t('analytics.loadError')}</div>;
   }
 
   return (
     <div className="animate-in fade-in space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Analytics</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('nav.analytics')}</h1>
 
       <KpiCards data={overview} />
 

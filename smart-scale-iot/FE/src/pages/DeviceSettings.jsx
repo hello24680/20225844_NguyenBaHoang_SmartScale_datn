@@ -1,38 +1,36 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { deviceService } from '../services/deviceService';
 import { adminService } from '../services/adminService';
+import { usePreferences } from '../hooks/usePreferences';
 import { ConfigStatus } from '../constants/scaleConstants';
 import { SettingsSidebar } from '../components/deviceSettings/SettingsSidebar';
 import { GeneralTab } from '../components/deviceSettings/GeneralTab';
 import { NetworkTab } from '../components/deviceSettings/NetworkTab';
 import QrCard from '../components/settings/QrCard';
 
-// Settings Tabs Configuration
+// Settings Tabs Configuration (labelKey → i18n)
 const SETTINGS_TABS = [
-  { id: 'general', label: 'General', icon: 'tune' },
-  { id: 'wifi',    label: 'Network', icon: 'wifi' },
-  { id: 'qr',      label: 'QR Claim', icon: 'qr_code_2' },
+  { id: 'general', labelKey: 'dev.tab.general', icon: 'tune' },
+  { id: 'wifi',    labelKey: 'dev.tab.network', icon: 'wifi' },
+  { id: 'qr',      labelKey: 'dev.tab.qr',      icon: 'qr_code_2' },
 ];
 
-// Refetch interval (ms) sau khi user submit để thấy badge cập nhật
 const REFETCH_AFTER_SUBMIT_MS = 5000;
 
 export const DeviceSettings = () => {
+  const { t } = usePreferences();
   const [activeTab, setActiveTab] = useState('general');
   const [loading, setLoading] = useState(true);
 
-  // Danh sách cân (admin) + cân đang chọn — selector đa-cân, auto khi chỉ 1
   const [devices, setDevices] = useState([]);
   const [selectedId, setSelectedId] = useState('');
 
-  // General settings state
   const [deviceName, setDeviceName] = useState('');
   const [caliFactor, setCaliFactor] = useState('');
   const [offset, setOffset] = useState('');
   const [configStatus, setConfigStatus] = useState(ConfigStatus.IDLE);
   const [configMessage, setConfigMessage] = useState('');
 
-  // Network settings state
   const [ssid, setSsid] = useState('');
   const [password, setPassword] = useState('');
   const [wifiStatus, setWifiStatus] = useState(ConfigStatus.IDLE);
@@ -40,23 +38,15 @@ export const DeviceSettings = () => {
   const [currentSsid, setCurrentSsid] = useState('');
   const [isConnected, setIsConnected] = useState(false);
 
-  // Device info + sync tracking
   const [deviceInfo, setDeviceInfo] = useState({
-    deviceId: '',
-    name: '',
-    caliFactor: '',
-    configPendingSince: null,
-    configSyncedAt: null,
-    wifiPendingSince: null,
-    wifiSyncedAt: null,
-    wifiSyncFailed: false,
-    claimSecret: null,
-    claimRotatedAt: null,
+    deviceId: '', name: '', caliFactor: '',
+    configPendingSince: null, configSyncedAt: null,
+    wifiPendingSince: null, wifiSyncedAt: null, wifiSyncFailed: false,
+    claimSecret: null, claimRotatedAt: null,
   });
 
   const refetchTimeoutRef = useRef(null);
 
-  // Tải thông tin chi tiết 1 cân (admin endpoint — page này đã adminOnly)
   const loadDeviceInfo = async (id) => {
     if (!id) return;
     try {
@@ -86,7 +76,6 @@ export const DeviceSettings = () => {
     }
   };
 
-  // Mount: lấy danh sách cân → chọn mặc định (cân mặc định của user nếu có, else cân đầu).
   useEffect(() => {
     (async () => {
       try {
@@ -100,7 +89,6 @@ export const DeviceSettings = () => {
         if (def) setSelectedId(def);
         else setLoading(false);
       } catch (err) {
-        // Không list được (hiếm — đã sau adminOnly) → fallback /device
         console.warn('[DeviceSettings] listDevices failed, fallback /device:', err.message);
         try {
           const info = await deviceService.getInfo();
@@ -116,17 +104,15 @@ export const DeviceSettings = () => {
     };
   }, []);
 
-  // Đổi cân đang chọn → tải lại chi tiết
   useEffect(() => {
     if (!selectedId) return;
     setLoading(true);
     loadDeviceInfo(selectedId);
   }, [selectedId]);
 
-  // ─── Save handlers — gọi REST admin endpoint ──────────────────────────────
   const handleSaveConfig = async () => {
     setConfigStatus(ConfigStatus.SENDING);
-    setConfigMessage('Đang gửi cấu hình tới ESP32 qua MQTT...');
+    setConfigMessage(t('dev.msg.sendingConfig'));
     try {
       const resp = await adminService.updateConfig(selectedId, {
         name: deviceName,
@@ -134,14 +120,13 @@ export const DeviceSettings = () => {
         offset: parseInt(offset),
       });
       setConfigStatus(ConfigStatus.SUCCESS);
-      setConfigMessage(resp.message || 'Đã gửi cấu hình. Chờ ESP32 xác nhận...');
+      setConfigMessage(resp.message || t('dev.msg.configSent'));
 
-      // Refetch để thấy syncedAt update (sau khi ESP32 ACK qua MQTT → Worker update DB)
       if (refetchTimeoutRef.current) clearTimeout(refetchTimeoutRef.current);
       refetchTimeoutRef.current = setTimeout(() => loadDeviceInfo(selectedId), REFETCH_AFTER_SUBMIT_MS);
     } catch (err) {
       setConfigStatus(ConfigStatus.FAILED);
-      const msg = err?.response?.data?.message || err.message || 'Lỗi không xác định';
+      const msg = err?.response?.data?.message || err.message || t('dev.msg.unknownError');
       setConfigMessage(msg);
     }
   };
@@ -149,50 +134,46 @@ export const DeviceSettings = () => {
   const handleSaveWifi = async () => {
     if (!ssid || !password) {
       setWifiStatus(ConfigStatus.FAILED);
-      setWifiMessage('Vui lòng nhập SSID + password');
+      setWifiMessage(t('dev.msg.needWifi'));
       return;
     }
     setWifiStatus(ConfigStatus.SENDING);
-    setWifiMessage('Đang gửi WiFi mới tới ESP32 (15s test + rollback nếu fail)...');
+    setWifiMessage(t('dev.msg.sendingWifi'));
     try {
       const resp = await adminService.updateWifi(selectedId, { ssid, password });
       setWifiStatus(ConfigStatus.SUCCESS);
-      setWifiMessage(resp.message || 'Đã gửi. Chờ ESP32 test 15s...');
+      setWifiMessage(resp.message || t('dev.msg.wifiSent'));
       setCurrentSsid(ssid);
       setIsConnected(true);
 
       if (refetchTimeoutRef.current) clearTimeout(refetchTimeoutRef.current);
-      // WiFi test mất 15s + rollback time → đợi 20s rồi refetch
       refetchTimeoutRef.current = setTimeout(() => loadDeviceInfo(selectedId), 20000);
     } catch (err) {
       setWifiStatus(ConfigStatus.FAILED);
-      const msg = err?.response?.data?.message || err.message || 'Lỗi không xác định';
+      const msg = err?.response?.data?.message || err.message || t('dev.msg.unknownError');
       setWifiMessage(msg);
     }
   };
 
-  // Sync badge inline (đặt cuối block để gắn vào tab nếu sau này cần)
   const renderConfigSyncBadge = () => {
     if (deviceInfo.configPendingSince) {
-      return <span className="ml-2 text-xs text-yellow-600">Pending sync</span>;
+      return <span className="ml-2 text-xs text-yellow-600">{t('dev.pendingSync')}</span>;
     }
     if (deviceInfo.configSyncedAt) {
-      const ago = Math.round((Date.now() - new Date(deviceInfo.configSyncedAt).getTime()) / 1000);
-      return <span className="ml-2 text-xs text-green-600">Synced {ago}s ago</span>;
+      return <span className="ml-2 text-xs text-green-600">{t('dev.synced')}</span>;
     }
     return null;
   };
 
   const renderWifiSyncBadge = () => {
     if (deviceInfo.wifiSyncFailed) {
-      return <span className="ml-2 text-xs text-red-600">Sync failed (rolled back)</span>;
+      return <span className="ml-2 text-xs text-red-600">{t('dev.syncFailed')}</span>;
     }
     if (deviceInfo.wifiPendingSince) {
-      return <span className="ml-2 text-xs text-yellow-600">Testing WiFi mới...</span>;
+      return <span className="ml-2 text-xs text-yellow-600">{t('dev.testingWifi')}</span>;
     }
     if (deviceInfo.wifiSyncedAt) {
-      const ago = Math.round((Date.now() - new Date(deviceInfo.wifiSyncedAt).getTime()) / 1000);
-      return <span className="ml-2 text-xs text-green-600">Synced {ago}s ago</span>;
+      return <span className="ml-2 text-xs text-green-600">{t('dev.synced')}</span>;
     }
     return null;
   };
@@ -200,7 +181,7 @@ export const DeviceSettings = () => {
   return (
     <div className="w-full max-w-4xl mx-auto animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Device Settings</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('dev.title')}</h1>
         {devices.length > 0 && (
           <select
             value={selectedId}
@@ -213,7 +194,7 @@ export const DeviceSettings = () => {
           </select>
         )}
       </div>
-      <p className="text-gray-500 text-sm mb-8">Manage hardware configuration for ESP32 Smart Scale.</p>
+      <p className="text-gray-500 text-sm mb-8">{t('dev.subtitle')}</p>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
@@ -233,7 +214,7 @@ export const DeviceSettings = () => {
             {activeTab === 'general' && (
               <>
                 <div className="text-sm text-gray-500">
-                  Sync state: {renderConfigSyncBadge() || <span className="text-xs text-gray-400">—</span>}
+                  {t('dev.syncState')} {renderConfigSyncBadge() || <span className="text-xs text-gray-400">—</span>}
                 </div>
                 <GeneralTab
                   deviceName={deviceName}
@@ -252,7 +233,7 @@ export const DeviceSettings = () => {
             {activeTab === 'wifi' && (
               <>
                 <div className="text-sm text-gray-500">
-                  Sync state: {renderWifiSyncBadge() || <span className="text-xs text-gray-400">—</span>}
+                  {t('dev.syncState')} {renderWifiSyncBadge() || <span className="text-xs text-gray-400">—</span>}
                 </div>
                 <NetworkTab
                   ssid={ssid}

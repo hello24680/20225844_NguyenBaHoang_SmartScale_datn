@@ -14,11 +14,12 @@ import { PrivateRoute } from '../components/PrivateRoute';
 
 export const AppRoutes = ({
   currentRecord,
-  chartData,
   history,
   unit,
   setUnit,
-  onMqttWeightReceived,
+  lastUpdated,
+  onRefresh,
+  refreshing,
   onDataChange
 }) => {
   return (
@@ -35,11 +36,12 @@ export const AppRoutes = ({
         <PrivateRoute>
           <Dashboard
             currentRecord={currentRecord}
-            chartData={chartData}
             history={history}
             unit={unit}
             setUnit={setUnit}
-            onMqttWeightReceived={onMqttWeightReceived}
+            lastUpdated={lastUpdated}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
           />
         </PrivateRoute>
       } />

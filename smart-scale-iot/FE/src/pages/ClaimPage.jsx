@@ -1,38 +1,35 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { usePreferences } from '../hooks/usePreferences';
 import { claimService } from '../services/claimService';
+import { Icon } from '../components/Icon';
+import { convertWeightUnit, formatWeight } from '../utils/weightHandlers';
 import CountdownTimer from '../components/common/CountdownTimer';
 
 /**
  * ClaimPage — public route /claim/:deviceId
- *
- * State machine (phase):
- *   checking  — đang gọi /availability lần đầu
- *   busy      — device đang được user khác giữ → hiện countdown + auto-poll 1s
- *   ready     — device available (chưa login → hiện form login; đã login → nút "Giữ chỗ")
- *   reserved  — đã có ticket → bước lên cân; poll status 2s
- *   claimed   — Worker đã match ticket → record gắn userId
- *   expired   — ticket hết hạn (chưa cân)
- *   error     — lỗi mạng / API
+ * State machine (phase): checking | busy | ready | reserved | claimed | expired | error
  */
 
 const AVAILABILITY_POLL_MS = 1000;
 const STATUS_POLL_MS = 2000;
+
+const PRIMARY_BTN = "w-full px-4 py-2.5 rounded-lg bg-primary text-white font-medium hover:bg-primary/90 transition-colors active:scale-[0.98] disabled:opacity-50";
 
 export const ClaimPage = () => {
   const { deviceId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, login, loading: authLoading } = useAuth();
+  const { t, unit } = usePreferences();
 
-  // k = QR secret từ URL ?k=... (required nếu device đã rotate)
   const k = searchParams.get('k') || undefined;
 
   const [phase, setPhase] = useState('checking');
-  const [busy, setBusy] = useState(null);      // { secondsLeft, busyUserMasked, busyUntil }
-  const [ticket, setTicket] = useState(null);  // { id, expiresIn }
-  const [result, setResult] = useState(null);  // { weight, timestamp }
+  const [busy, setBusy] = useState(null);
+  const [ticket, setTicket] = useState(null);
+  const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
   // Poll /availability mỗi 1s khi phase ∈ {checking, busy}
@@ -53,18 +50,9 @@ export const ClaimPage = () => {
         }
       } catch (err) {
         if (!cancelled) {
-          // 410 = QR đã rotate, mã cũ vô hiệu
-          if (err?.response?.status === 410) {
-            setError('Mã QR đã hết hiệu lực (admin đã đổi mã mới). Vui lòng dùng QR mới in trên cân.');
-            setPhase('error');
-            return;
-          }
-          if (err?.response?.status === 404) {
-            setError('Không tìm thấy cân với deviceId này.');
-            setPhase('error');
-            return;
-          }
-          setError(err?.response?.data?.message || err.message || 'Lỗi mạng');
+          if (err?.response?.status === 410) { setError(t('claim.qrExpired')); setPhase('error'); return; }
+          if (err?.response?.status === 404) { setError(t('claim.notFound')); setPhase('error'); return; }
+          setError(err?.response?.data?.message || err.message || t('claim.networkErr'));
           setPhase('error');
         }
       }
@@ -72,6 +60,7 @@ export const ClaimPage = () => {
     poll();
     const id = setInterval(poll, AVAILABILITY_POLL_MS);
     return () => { cancelled = true; clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, deviceId, k]);
 
   // Poll /status mỗi 2s khi phase = reserved
@@ -88,16 +77,16 @@ export const ClaimPage = () => {
         } else if (data.expired) {
           setPhase('expired');
         }
-        // else: still pending, continue polling
       } catch (err) {
         if (!cancelled) {
-          setError(err?.response?.data?.message || err.message || 'Lỗi mạng');
+          setError(err?.response?.data?.message || err.message || t('claim.networkErr'));
           setPhase('error');
         }
       }
     };
     const id = setInterval(poll, STATUS_POLL_MS);
     return () => { cancelled = true; clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, ticket, deviceId]);
 
   const handleReserve = async () => {
@@ -107,29 +96,29 @@ export const ClaimPage = () => {
         setTicket({ id: data.ticketId, expiresIn: data.expiresIn });
         setPhase('reserved');
       } else if (data?.error === 'device_busy') {
-        setBusy({ secondsLeft: data.secondsLeft, busyUserMasked: '(người khác)' });
+        setBusy({ secondsLeft: data.secondsLeft, busyUserMasked: t('claim.busyOther') });
         setPhase('busy');
       } else {
-        setError('Không reserve được');
+        setError(t('claim.reserveFailed'));
         setPhase('error');
       }
     } catch (err) {
       const status = err?.response?.status;
       if (status === 409) {
         const data = err.response.data;
-        setBusy({ secondsLeft: data.secondsLeft, busyUserMasked: '(người khác)' });
+        setBusy({ secondsLeft: data.secondsLeft, busyUserMasked: t('claim.busyOther') });
         setPhase('busy');
       } else if (status === 410) {
-        setError('Mã QR đã hết hiệu lực. Vui lòng dùng QR mới in trên cân.');
+        setError(t('claim.qrExpiredShort'));
         setPhase('error');
       } else if (status === 404) {
-        setError('Không tìm thấy cân với deviceId này.');
+        setError(t('claim.notFound'));
         setPhase('error');
       } else if (status === 401) {
-        setError('Phiên hết hạn, vui lòng login lại');
+        setError(t('claim.sessionExpired'));
         setPhase('error');
       } else {
-        setError(err?.response?.data?.message || err.message || 'Lỗi mạng');
+        setError(err?.response?.data?.message || err.message || t('claim.networkErr'));
         setPhase('error');
       }
     }
@@ -150,144 +139,159 @@ export const ClaimPage = () => {
     if (redirect) {
       navigate(redirect);
     } else {
-      // Cố gắng đóng tab (chỉ work nếu tab được mở qua script). Fallback redirect home.
       window.close();
       setTimeout(() => navigate('/'), 300);
     }
   };
 
-  // ─── Render ─────────────────────────────────────────────────────────────────
+  // ─── Render ───────────────────────────────────────────────────────────────
   if (authLoading) {
-    return <FullScreen><p className="text-gray-500">Đang khởi tạo...</p></FullScreen>;
+    return <ClaimShell><StatusBadge icon="loader" spin /><p className="text-gray-500 dark:text-gray-400 text-sm">{t('claim.initializing')}</p></ClaimShell>;
   }
 
   if (phase === 'error') {
     return (
-      <FullScreen>
-        <h2 className="text-2xl font-semibold mb-2">⚠️ Lỗi</h2>
-        <p className="text-red-600 mb-4">{error}</p>
-        <button
-          className="px-4 py-2 rounded bg-blue-500 hover:bg-blue-600 text-white"
-          onClick={() => { setError(null); setPhase('checking'); }}
-        >
-          Thử lại
+      <ClaimShell>
+        <StatusBadge icon="alert_circle" tone="red" />
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('claim.errorTitle')}</h2>
+        <p className="text-red-600 dark:text-red-400 text-sm mb-5">{error}</p>
+        <button className={PRIMARY_BTN} onClick={() => { setError(null); setPhase('checking'); }}>
+          {t('claim.retry')}
         </button>
-      </FullScreen>
+      </ClaimShell>
     );
   }
 
   if (phase === 'checking') {
-    return <FullScreen><p className="text-gray-500">Đang kiểm tra cân...</p></FullScreen>;
+    return <ClaimShell><StatusBadge icon="loader" spin /><p className="text-gray-500 dark:text-gray-400 text-sm">{t('claim.checking')}</p></ClaimShell>;
   }
 
   if (phase === 'busy') {
     return (
-      <FullScreen>
-        <h2 className="text-2xl font-semibold mb-3">⏳ Đang được giữ chỗ</h2>
-        <p className="text-gray-600 mb-2">bởi <code className="bg-gray-100 px-2 py-1 rounded">{busy?.busyUserMasked || '...'}</code></p>
+      <ClaimShell>
+        <StatusBadge icon="loader" spin tone="amber" />
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('claim.busyTitle')}</h2>
+        <p className="text-gray-600 dark:text-gray-400 text-sm mb-3">
+          {t('claim.busyBy')} <span className="font-medium text-gray-900 dark:text-white">{busy?.busyUserMasked || '...'}</span>
+        </p>
         {busy?.secondsLeft != null && (
           <>
-            <CountdownTimer seconds={busy.secondsLeft} label="Còn" />
-            <progress className="w-full mt-3" value={busy.secondsLeft} max="30" />
+            <CountdownTimer seconds={busy.secondsLeft} className="text-2xl font-bold text-gray-900 dark:text-white" />
+            <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden mt-3">
+              <div className="h-full bg-primary transition-all" style={{ width: `${Math.max(0, Math.min(100, (busy.secondsLeft / 30) * 100))}%` }} />
+            </div>
           </>
         )}
-        <p className="text-xs text-gray-400 mt-4">Tự cập nhật khi hết giờ</p>
-      </FullScreen>
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-5">{t('claim.autoUpdate')}</p>
+      </ClaimShell>
     );
   }
 
   if (phase === 'ready' && !user) {
     return (
-      <FullScreen>
-        <h2 className="text-2xl font-semibold mb-4">Đăng nhập để giữ chỗ</h2>
+      <ClaimShell>
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-5">{t('claim.loginToReserve')}</h2>
         <LoginInline onLogin={login} />
-      </FullScreen>
+      </ClaimShell>
     );
   }
 
   if (phase === 'ready') {
     return (
-      <FullScreen>
-        <h2 className="text-2xl font-semibold mb-3">✅ Cân sẵn sàng</h2>
-        <p className="text-gray-600 mb-4">Xin chào <code className="bg-gray-100 px-2 py-1 rounded">{user.email}</code></p>
-        <button
-          className="px-6 py-3 rounded bg-blue-500 hover:bg-blue-600 text-white text-lg font-semibold w-full"
-          onClick={handleReserve}
-        >
-          Giữ chỗ 30 giây
-        </button>
-        <p className="text-xs text-gray-400 mt-4">Bạn cần bước lên cân trong 30s sau khi giữ chỗ</p>
-      </FullScreen>
+      <ClaimShell>
+        <StatusBadge icon="check_circle" tone="green" />
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('claim.readyTitle')}</h2>
+        <p className="text-gray-600 dark:text-gray-400 text-sm mb-5">
+          {t('claim.hello')} <span className="font-medium text-gray-900 dark:text-white">{user.email}</span>
+        </p>
+        <button className={PRIMARY_BTN} onClick={handleReserve}>{t('claim.reserve30')}</button>
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-4">{t('claim.stepOnNote')}</p>
+      </ClaimShell>
     );
   }
 
   if (phase === 'reserved' && ticket) {
     return (
-      <FullScreen>
-        <h2 className="text-2xl font-semibold mb-3">🎯 Đã giữ chỗ</h2>
-        <p className="text-gray-600 mb-4">Bước lên cân ngay</p>
-        <CountdownTimer
-          seconds={ticket.expiresIn}
-          onZero={() => setPhase('expired')}
-          label="Còn"
-          className="text-2xl mb-4"
-        />
+      <ClaimShell>
+        <StatusBadge icon="scale" tone="primary" />
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('claim.reservedTitle')}</h2>
+        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{t('claim.stepOnNow')}</p>
+        <CountdownTimer seconds={ticket.expiresIn} onZero={() => setPhase('expired')} className="text-4xl font-bold text-primary mb-5" />
         <button
-          className="px-4 py-2 rounded border border-red-500 text-red-500 hover:bg-red-50"
+          className="w-full px-4 py-2.5 rounded-lg border border-red-300 dark:border-red-500/40 text-red-600 dark:text-red-400 font-medium hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors active:scale-[0.98]"
           onClick={handleCancel}
         >
-          Huỷ giữ chỗ
+          {t('claim.cancelReserve')}
         </button>
-      </FullScreen>
+      </ClaimShell>
     );
   }
 
   if (phase === 'claimed' && result) {
     return (
-      <FullScreen>
-        <h2 className="text-3xl font-semibold mb-4">✅ Đã lưu</h2>
-        <p className="text-6xl font-bold text-blue-600 mb-6">{Number(result.weight).toFixed(2)} kg</p>
-        <button
-          className="px-6 py-3 rounded bg-blue-500 hover:bg-blue-600 text-white"
-          onClick={handleDone}
-        >
-          Xong
-        </button>
-      </FullScreen>
+      <ClaimShell>
+        <StatusBadge icon="check_circle" tone="green" />
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">{t('claim.savedTitle')}</h2>
+        <div className="flex items-baseline justify-center gap-1.5 mb-6">
+          <span className="text-5xl font-bold text-primary tabular-nums">{formatWeight(convertWeightUnit(result.weight, 'kg', unit))}</span>
+          <span className="text-2xl font-semibold text-primary/60">{unit}</span>
+        </div>
+        <button className={PRIMARY_BTN} onClick={handleDone}>{t('claim.done')}</button>
+      </ClaimShell>
     );
   }
 
   if (phase === 'expired') {
     return (
-      <FullScreen>
-        <h2 className="text-2xl font-semibold mb-3">⏱️ Hết giờ</h2>
-        <p className="text-gray-600 mb-4">Vé giữ chỗ đã hết hạn (30s).</p>
-        <button
-          className="px-6 py-3 rounded bg-blue-500 hover:bg-blue-600 text-white"
-          onClick={() => { setTicket(null); setPhase('checking'); }}
-        >
-          Giữ chỗ lại
+      <ClaimShell>
+        <StatusBadge icon="alert_circle" tone="amber" />
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('claim.expiredTitle')}</h2>
+        <p className="text-gray-600 dark:text-gray-400 text-sm mb-5">{t('claim.expiredDesc')}</p>
+        <button className={PRIMARY_BTN} onClick={() => { setTicket(null); setPhase('checking'); }}>
+          {t('claim.reserveAgain')}
         </button>
-      </FullScreen>
+      </ClaimShell>
     );
   }
 
   return null;
 };
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Helpers ────────────────────────────────────────────────────────────────
 
-function FullScreen({ children }) {
+const TONES = {
+  primary: 'bg-primary/10 text-primary',
+  green: 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400',
+  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+  red: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
+};
+
+function StatusBadge({ icon, tone = 'primary', spin = false }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
-      <div className="w-full max-w-md text-center bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+    <div className={`mx-auto mb-4 size-14 rounded-full flex items-center justify-center ${TONES[tone]}`}>
+      <Icon name={icon} size={28} className={spin ? 'animate-spin' : ''} />
+    </div>
+  );
+}
+
+function ClaimShell({ children }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0e1214] p-4">
+      <div className="w-full max-w-md bg-white dark:bg-[#111618] rounded-xl shadow-xl border border-gray-200 dark:border-gray-800 p-6 sm:p-8 text-center">
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <div className="bg-primary/10 p-2 rounded-lg"><Icon name="scale" className="text-primary" size={22} /></div>
+          <span className="text-lg font-bold text-gray-900 dark:text-white">Smart Scale</span>
+        </div>
         {children}
       </div>
     </div>
   );
 }
 
+const CLAIM_INPUT = "w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#0e1214] text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all";
+
 function LoginInline({ onLogin }) {
+  const { t } = usePreferences();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -300,39 +304,21 @@ function LoginInline({ onLogin }) {
     try {
       await onLogin(email, password);
     } catch (e2) {
-      setErr(e2?.response?.data?.message || e2.message || 'Đăng nhập thất bại');
+      setErr(e2?.response?.data?.message || e2.message || t('auth.loginFailed'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <input
-        className="px-3 py-2 border rounded"
-        type="email"
-        placeholder="Email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        required
-        autoComplete="email"
-      />
-      <input
-        className="px-3 py-2 border rounded"
-        type="password"
-        placeholder="Mật khẩu"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        required
-        autoComplete="current-password"
-      />
-      {err && <p className="text-sm text-red-600">{err}</p>}
-      <button
-        className="px-4 py-2 rounded bg-blue-500 hover:bg-blue-600 text-white disabled:opacity-50"
-        type="submit"
-        disabled={submitting}
-      >
-        {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+    <form onSubmit={submit} className="flex flex-col gap-3 text-left">
+      <input className={CLAIM_INPUT} type="email" placeholder={t('auth.email')}
+        value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+      <input className={CLAIM_INPUT} type="password" placeholder={t('auth.password')}
+        value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+      {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
+      <button className={PRIMARY_BTN} type="submit" disabled={submitting}>
+        {submitting ? t('auth.loggingIn') : t('auth.login')}
       </button>
     </form>
   );

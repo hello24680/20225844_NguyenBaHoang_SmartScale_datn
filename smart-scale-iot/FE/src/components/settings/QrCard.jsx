@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import QRCode from 'react-qr-code';
 import { adminService } from '../../services/adminService';
+import { usePreferences } from '../../hooks/usePreferences';
+import { useToast } from '../../hooks/useToast';
 
 /**
- * QrCard — hiển thị QR claim URL + nút tải SVG / in / đổi mã.
- *
- * Props:
- *   deviceId        — string
- *   claimSecret     — string | null (null = chưa rotate, QR public; set = QR có ?k=secret)
- *   claimRotatedAt  — Date | null
- *   onRotated       — () => void  (sau khi rotate thành công → parent refetch device)
+ * QrCard — hiển thị QR claim URL + nút tải SVG / copy link / đổi mã.
  */
 export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotated }) {
+  const { t } = usePreferences();
+  const toast = useToast();
   const [rotating, setRotating] = useState(false);
   const [rotateError, setRotateError] = useState(null);
 
@@ -35,27 +33,22 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
     document.body.removeChild(a);
   };
 
-  const handlePrint = () => window.print();
-
   const handleCopyLink = async () => {
-    try { await navigator.clipboard.writeText(url); }
-    catch (e) { console.warn('Copy failed', e); }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(t('qr.copied'));
+    } catch (e) { console.warn('Copy failed', e); }
   };
 
   const handleRotate = async () => {
-    const confirmMsg =
-      'Sau khi đổi, QR cũ sẽ KHÔNG còn dùng được.\n' +
-      'Tem QR đã in dán trên cân sẽ vô hiệu → cần in lại.\n\n' +
-      'Tiếp tục?';
-    if (!window.confirm(confirmMsg)) return;
-
+    if (!window.confirm(t('qr.confirmRotate'))) return;
     setRotating(true);
     setRotateError(null);
     try {
       await adminService.rotateQr(deviceId);
       onRotated?.();
     } catch (err) {
-      const msg = err?.response?.data?.message || err.message || 'Lỗi rotate';
+      const msg = err?.response?.data?.message || err.message || t('qr.rotateError');
       setRotateError(msg);
     } finally {
       setRotating(false);
@@ -67,66 +60,59 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
     : null;
 
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 max-w-sm">
-      <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-3">
-        QR claim cân
-      </h3>
-      <div className="bg-white p-3 flex justify-center">
-        <QRCode id={qrDomId} value={url} size={240} />
-      </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400 mt-3 break-all">{url}</p>
+    <div className="bg-white dark:bg-[#111618] rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-5 sm:p-6 max-w-sm">
+      <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('qr.title')}</h3>
 
-      <div className="text-xs text-gray-500 mt-2">
+      {/* QR (nền trắng để quét tốt) */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 flex justify-center">
+        <QRCode id={qrDomId} value={url} size={220} />
+      </div>
+
+      {/* Link claim */}
+      <p className="text-xs text-gray-500 dark:text-gray-400 mt-3 break-all bg-gray-50 dark:bg-gray-800/60 rounded-lg px-3 py-2">{url}</p>
+
+      {/* Trạng thái mã */}
+      <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
         {claimSecret ? (
           <span>
-            🔒 QR đã rotate
-            {rotatedAgo != null && ` · ${rotatedAgo === 0 ? 'hôm nay' : `${rotatedAgo} ngày trước`}`}
+            {t('qr.rotated')}
+            {rotatedAgo != null && ` · ${rotatedAgo === 0 ? t('qr.today') : t('qr.daysAgo', { n: rotatedAgo })}`}
           </span>
         ) : (
-          <span>🌐 QR public (chưa rotate)</span>
+          <span>{t('qr.public')}</span>
         )}
-      </div>
-
-      <div className="flex flex-wrap gap-2 mt-3">
-        <button
-          className="px-3 py-1.5 text-sm rounded bg-blue-500 hover:bg-blue-600 text-white"
-          onClick={handleDownload}
-        >
-          Tải SVG
-        </button>
-        <button
-          className="px-3 py-1.5 text-sm rounded bg-gray-200 hover:bg-gray-300 text-gray-800"
-          onClick={handlePrint}
-        >
-          In
-        </button>
-        <button
-          className="px-3 py-1.5 text-sm rounded bg-gray-200 hover:bg-gray-300 text-gray-800"
-          onClick={handleCopyLink}
-        >
-          Copy link
-        </button>
-      </div>
-
-      <hr className="my-3 border-gray-200 dark:border-gray-700" />
-
-      <div className="space-y-2">
-        <p className="text-xs text-gray-500">
-          Đổi mã QR = revoke QR cũ + tạo mã mới. Dùng khi có dấu hiệu lạm dụng QR hoặc rotate định kỳ (~1-2 tháng).
-        </p>
-        <button
-          className="w-full px-3 py-2 text-sm rounded bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-50"
-          onClick={handleRotate}
-          disabled={rotating}
-        >
-          {rotating ? 'Đang đổi...' : '🔄 Đổi mã QR'}
-        </button>
-        {rotateError && <p className="text-xs text-red-600">{rotateError}</p>}
-      </div>
-
-      <p className="text-xs text-gray-400 mt-3">
-        Dán lên mặt cân. Khách scan → mở mobile → đăng nhập → giữ chỗ 30s → bước lên cân.
       </p>
+
+      {/* Hành động chính */}
+      <div className="flex gap-2 mt-4">
+        <button
+          onClick={handleDownload}
+          className="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors active:scale-[0.98]"
+        >
+          {t('qr.downloadSvg')}
+        </button>
+        <button
+          onClick={handleCopyLink}
+          className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors active:scale-[0.98]"
+        >
+          {t('qr.copyLink')}
+        </button>
+      </div>
+
+      <hr className="my-4 border-gray-200 dark:border-gray-800" />
+
+      {/* Đổi mã (ít dùng → kiểu outline cảnh báo nhẹ) */}
+      <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('qr.rotateDesc')}</p>
+      <button
+        onClick={handleRotate}
+        disabled={rotating}
+        className="w-full px-3 py-2 text-sm font-medium rounded-lg border border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors active:scale-[0.98] disabled:opacity-50"
+      >
+        {rotating ? t('qr.rotating') : t('qr.rotateBtn')}
+      </button>
+      {rotateError && <p className="text-xs text-red-600 mt-2">{rotateError}</p>}
+
+      <p className="text-xs text-gray-400 dark:text-gray-500 mt-4">{t('qr.stickerNote')}</p>
     </div>
   );
 }

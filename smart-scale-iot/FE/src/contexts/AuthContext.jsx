@@ -32,13 +32,15 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const { token, user } = await apiClient.post('/api/v1/auth/login', { email, password });
     setAuthToken(token);
-    setUser(user);
+    setUser(user);        // hiện ngay name/role
+    await refreshUser();  // /login chỉ trả user rút gọn (không info) → lấy đủ avatar/cover từ /me để sidebar có ảnh ngay
   };
 
   const register = async (email, password, name) => {
     const { token, user } = await apiClient.post('/api/v1/auth/register', { email, password, name });
     setAuthToken(token);
     setUser(user);
+    await refreshUser();  // đồng bộ shape đầy đủ (info) như init/login
   };
 
   const logout = async () => {
@@ -51,8 +53,20 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  // Hydrate lại user từ /me (vd: sau khi đổi avatar/tên ở Profile → sidebar cập nhật ngay).
+  // Lỗi tạm thời thì bỏ qua (không đăng xuất, user vẫn đang đăng nhập).
+  const refreshUser = async () => {
+    try {
+      const me = await apiClient.get('/api/v1/auth/me');
+      setUser(me);
+      return me;
+    } catch {
+      return null;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

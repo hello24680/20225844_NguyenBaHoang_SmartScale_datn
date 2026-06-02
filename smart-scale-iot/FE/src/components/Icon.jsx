@@ -42,7 +42,12 @@ import {
   Phone,
   Calendar,
   Image as ImageIcon,
-  Pencil
+  Pencil,
+  RefreshCw,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  Ruler
 } from 'lucide-react';
 
 const iconMap = {
@@ -91,6 +96,11 @@ const iconMap = {
   calendar_month: Calendar,
   image: ImageIcon,
   edit: Pencil,
+  refresh: RefreshCw,
+  trending_up: TrendingUp,
+  trending_down: TrendingDown,
+  trending_flat: Minus,
+  ruler: Ruler,
 };
 
 export const Icon = ({ name, className = "", size = 20 }) => {
