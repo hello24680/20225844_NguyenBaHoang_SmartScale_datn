@@ -26,21 +26,14 @@ const getLatest = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// DELETE /api/v1/weights/:id — admin xoá bất kỳ, user chỉ xoá của mình
+// DELETE /api/v1/weights/:id — chỉ admin (gate requireAdmin ở route); xoá được mọi record kể cả guest
 const deleteWeight = async (req, res, next) => {
   try {
     const id = parseInt(req.params.id);
-
-    if (req.user?.role !== 'admin') {
-      const record = await prisma.weightRecord.findUnique({ where: { id } });
-      if (!record) {
-        return res.status(404).json({ success: false, message: 'Record không tồn tại' });
-      }
-      if (record.userId !== req.user?.id) {
-        return res.status(403).json({ success: false, message: 'Không có quyền xoá record này' });
-      }
+    const record = await prisma.weightRecord.findUnique({ where: { id } });
+    if (!record) {
+      return res.status(404).json({ success: false, message: 'Record không tồn tại' });
     }
-
     await weightDataService.deleteWeight(id);
     res.json({ success: true, message: 'Đã xoá' });
   } catch (err) { next(err); }
