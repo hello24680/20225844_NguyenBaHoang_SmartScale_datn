@@ -6,18 +6,6 @@
 import { ScaleStatus } from '../constants/scaleConstants';
 
 /**
- * Chuyển đổi weight data từ MQTT thành record format
- */
-export const transformMqttWeightData = (data) => {
-  return {
-    id: `mqtt_${Date.now()}`,
-    weight: data.weight || 0,
-    status: data.status || ScaleStatus.STABLE,
-    timestamp: data.timestamp || Date.now()
-  };
-};
-
-/**
  * Kiểm tra xem record có nên thêm vào history không
  */
 export const shouldAddToHistory = (newRecord, history) => {

@@ -1,12 +1,11 @@
-// Scale status constants
+// Scale status constants — PHẢI khớp giá trị firmware/BE ghi (chữ thường: "stable"/"unstable")
 export const ScaleStatus = {
-    STABLE: 'Stable',
-    UNSTABLE: 'Unstable'
+    STABLE: 'stable',
+    UNSTABLE: 'unstable'
 };
 
 // MQTT Command types
 export const MqttCommand = {
-    WEIGH: 'weigh',
     UPDATE_CONFIG: 'update_config',
     UPDATE_WIFI: 'update_wifi'
 };

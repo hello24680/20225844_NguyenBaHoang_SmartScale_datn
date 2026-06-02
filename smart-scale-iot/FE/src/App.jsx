@@ -1,104 +1,134 @@
-import { useEffect ,useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { Sidebar } from './components/Sidebar';
+import { Icon } from './components/Icon';
+import { AuthProvider } from './contexts/AuthContext';
+import { ToastProvider } from './contexts/ToastContext';
+import { PreferencesProvider } from './contexts/PreferencesContext';
+import { useAuth } from './hooks/useAuth';
+import { usePreferences } from './hooks/usePreferences';
 import { weightService } from './services/weightService';
 import { deviceService } from './services/deviceService';
-import { setActiveDeviceId } from './services/mqttService';
-import { ScaleStatus } from './constants/scaleConstants';
-import { transformMqttWeightData } from './utils/weightHandlers';
 
-function App() {
-  // State cho MQTT current weight (real-time from ESP32)
-  const [mqttCurrentWeight, setMqttCurrentWeight] = useState({
-    id: 'init',
-    weight: 0,
-    status: ScaleStatus.STABLE,
-    timestamp: 0
-  });
+const POLL_INTERVAL_MS = 60000; // 1 phút (nút "Làm mới" để cập nhật ngay khi cần)
 
-  // State cho history records (from BE)
+function AppContent() {
+  const { user, loading: authLoading } = useAuth();
+  const location = useLocation();
+
+  // Auto-close mobile drawer khi route change (kể cả programmatic navigate khi logout)
+  useEffect(() => {
+    const checkbox = document.getElementById('main-drawer');
+    if (checkbox) checkbox.checked = false;
+  }, [location.pathname]);
+
   const [history, setHistory] = useState([]);
-  
-  // State cho chart data (from BE history)
-  const [chartData, setChartData] = useState([]);
-
-  // State cho device information (from BE)
   const [deviceInfo, setDeviceInfo] = useState({
-    deviceId: '',
-    name: '',
-    status: 'Offline',
-    lastSync: 0,
-    caliFactor: 0,
-    offset: 0
+    deviceId: '', name: '', status: 'Offline', lastSync: 0, caliFactor: 0, offset: 0
   });
+  const [lastUpdated, setLastUpdated] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const { unit, setUnit } = usePreferences();
 
-  // State cho unit selection (kg or lbs)
-  const [unit, setUnit] = useState('kg');
-
-  // Constants
-  const MAX_CHART_POINTS = 50;
-
-  // Handler for MQTT weight updates (ESP32 real-time data)
-  const handleMqttWeightReceived = (data) => {
-    console.log('[App] MQTT weight received from ESP32:', data);
-    
-    const record = transformMqttWeightData(data);
-    setMqttCurrentWeight(record);
-  };
-
-  // Function to reload data (can be called after delete)
+  // 1 nguồn dữ liệu = DB (không còn MQTT FE). currentRecord = lượt mới nhất (history[0]).
   const loadData = async () => {
     try {
-      // Load history data from BE
       const historyData = await weightService.getHistory();
-      console.log('[App] Loaded history from BE:', historyData.length, 'records');
       setHistory(historyData);
-      
-      // Set chart data (reverse for chronological order)
-      if (historyData.length > 0) {
-        setChartData(historyData.slice(0, MAX_CHART_POINTS).reverse());
-      }
-
-      // Load device info from BE
       const deviceData = await deviceService.getInfo();
-      console.log('[App] Loaded device info from BE:', deviceData);
       setDeviceInfo(deviceData);
-      if (deviceData?.deviceId) setActiveDeviceId(deviceData.deviceId);
+      setLastUpdated(Date.now());
     } catch (error) {
       console.error('[App] Error loading data from BE:', error);
     }
   };
 
-  // Load initial data from BE on mount
-  useEffect(() => {
-    loadData();
-  }, []);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    setRefreshing(false);
+  };
 
+  // Load + poll mỗi 1 phút khi đã login
+  useEffect(() => {
+    if (!user) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData();
+    const id = setInterval(loadData, POLL_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [user]);
+
+  // Hydrate auth lần đầu — hiển thị spinner full screen
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0e1214]">
+        <span className="loading loading-spinner loading-lg text-primary"></span>
+      </div>
+    );
+  }
+
+  const currentRecord = history[0] || { weight: 0, status: 'stable', timestamp: 0 };
+
+  const routesProps = {
+    currentRecord,
+    history,
+    deviceInfo,
+    unit,
+    setUnit,
+    lastUpdated,
+    onRefresh: handleRefresh,
+    refreshing,
+    onDataChange: loadData,
+  };
+
+  // Chưa login: route system tự render LoginPage/RegisterPage (public)
+  if (!user) {
+    return <AppRoutes {...routesProps} />;
+  }
+
+  // Đã login: layout đầy đủ với Sidebar + drawer pattern trên mobile
+  return (
+    <div className="drawer lg:drawer-open min-h-screen">
+      <input id="main-drawer" type="checkbox" className="drawer-toggle" />
+
+      {/* Content area */}
+      <div className="drawer-content flex flex-col bg-gray-50 dark:bg-[#0e1214] min-h-screen">
+        {/* Topbar mobile — chỉ hiện < lg */}
+        <header className="lg:hidden flex items-center justify-between p-3 bg-white dark:bg-[#111618] border-b border-gray-200 dark:border-gray-800 sticky top-0 z-30">
+          <label htmlFor="main-drawer" className="btn btn-square btn-ghost" aria-label="Open menu">
+            <Icon name="menu" />
+          </label>
+          <h1 className="text-base font-semibold text-gray-900 dark:text-white">Smart Scale</h1>
+          <div className="w-10" aria-hidden="true"></div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+          <div className="w-full max-w-7xl mx-auto">
+            <AppRoutes {...routesProps} />
+          </div>
+        </main>
+      </div>
+
+      {/* Sidebar */}
+      <div className="drawer-side z-40">
+        <label htmlFor="main-drawer" className="drawer-overlay" aria-label="Close menu"></label>
+        <Sidebar />
+      </div>
+    </div>
+  );
+}
+
+function App() {
   return (
     <BrowserRouter>
-      <div className="relative flex min-h-screen w-full flex-col bg-gray-50 dark:bg-[#0e1214]">
-        <div className="flex flex-1 overflow-hidden">
-          {/* Sidebar Navigation */}
-          <Sidebar />
-
-          {/* Main Content */}
-          <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
-            <div className="w-full max-w-7xl mx-auto">
-              <AppRoutes
-                currentRecord={mqttCurrentWeight}
-                chartData={chartData}
-                deviceInfo={deviceInfo}
-                history={history}
-                unit={unit}
-                setUnit={setUnit}
-                onMqttWeightReceived={handleMqttWeightReceived}
-                onDataChange={loadData}
-              />
-            </div>
-          </main>
-        </div>
-      </div>
+      <AuthProvider>
+        <PreferencesProvider>
+          <ToastProvider>
+            <AppContent />
+          </ToastProvider>
+        </PreferencesProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

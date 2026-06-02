@@ -1,0 +1,485 @@
+openapi: 3.0.3
+
+info:
+  title: Smart Scale IoT — API / MQTT / Database
+  version: 1.0.0
+  description: |
+    Tài liệu tổng hợp cho hệ thống **Smart Scale IoT** (đồ án GR2).
+    Gồm 3 phần: **REST API** (Swagger bên dưới), **MQTT topics**, và **Database schema**.
+
+    ## Kiến trúc
+    ```
+    FE (React) ──HTTPS REST──► BE Express (process A)
+    ESP32 ──MQTT TCP──► HiveMQ broker ◄──MQTT TCP── BE Worker (process B)
+                                   │
+                          PostgreSQL (Prisma) ◄── A & B share
+    ```
+    - 2 process Node độc lập: **Express** (REST) + **Worker** (MQTT subscriber → DB).
+    - Auth: JWT trong header `Authorization: Bearer <token>` (lưu localStorage ở FE).
+    - Tất cả endpoint mount qua prefix **`/api/v1`**. Trừ `/auth/*` và `/claim/availability` đều cần đăng nhập.
+
+    ---
+    ## MQTT (HiveMQ public broker)
+    - Broker: `broker.hivemq.com` — TCP **1883** (ESP32 + BE Worker), WS **8000** (dự phòng FE; FE hiện KHÔNG còn dùng MQTT).
+    - Payload luôn JSON. QoS 0 (PubSubClient). `{deviceId}` = MAC (hex 12 ký tự).
+
+    ### Topic 1 — `scale_v1/{deviceId}/data`  (ESP32 → broker → BE Worker sub `scale_v1/+/data`)
+    Phân biệt qua field `type`:
+    | type | payload | xử lý ở Worker |
+    |---|---|---|
+    | `weight` | `{type,deviceId,weight,weightStatus,seq,offlineSec?}` | check claim ticket còn hạn → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket; `seq`+`@@unique([deviceId,seq])` chống trùng khi replay offline; `offlineSec` để backdate lượt cân offline |
+    | `config_ack` | `{type,deviceId,success,message}` | success → set `config_synced_at`, clear `config_pending_since`; fail → log |
+    | `wifi_ack` | `{type,deviceId,success,message}` | success → set `wifi_synced_at`, clear pending; fail → `wifi_sync_failed=true` + log |
+    | `device_log` | `{type,deviceId,level,message}` | INSERT device_logs |
+    | `heartbeat` | `{type,deviceId,rssi,uptimeSec}` | UPDATE devices.lastSeen + status='online' + rssi + uptime_sec |
+
+    ### Topic 2 — `scale_v1/{deviceId}/cmd`  (BE → broker → ESP32 sub)
+    BE publish khi admin đổi config/wifi (FE KHÔNG publish):
+    | action | payload |
+    |---|---|
+    | `update_config` | `{action:"update_config", name?, caliFactor?, offset?}` |
+    | `update_wifi`   | `{action:"update_wifi", ssid, password}` |
+
+    ---
+    ## Database (PostgreSQL — Prisma, 6 bảng)
+
+    ### users
+    `id` PK · `email` (unique) · `password_hash` · `name` · `role` (`user`|`admin`) · `notify_by_email` (bool) · `last_login?` · `reset_code?` · `reset_code_expires_at?` · `created_at` · `updated_at`
+
+    ### user_info  (1-1 với users)
+    `id` PK · `user_id` (unique, FK→users, cascade) · `avatar_url?` (Text/base64) · `cover_url?` (Text/base64) · `phone?` · `location?` · `bio?` · `gender?` (`male`|`female`|`other`) · `birth_date?` (Date) · `height_cm?` (Float)
+
+    ### devices
+    `id` PK · `device_id` (unique) · `name` · `status` (default `offline`) · `cali_factor` (default 20498.12) · `offset` (default 0) · `last_seen` · `rssi?` (dBm) · `uptime_sec?` · `config_pending_since?` · `config_synced_at?` · `wifi_pending_since?` · `wifi_synced_at?` · `wifi_sync_failed` (bool) · `claim_secret?` · `claim_rotated_at?` · `created_at` · `updated_at`
+
+    ### claim_tickets  (vé giữ chỗ TTL 30s; xoá sau khi tiêu)
+    `id` PK · `user_id` (unique, FK→users, cascade) · `device_id` (FK→devices, cascade) · `expires_at` · `created_at` · index(`device_id`,`expires_at`)
+
+    ### weight_records
+    `id` PK · `weight` (Decimal 6,3) · `status` (default `stable`) · `timestamp` · `device_id` (FK) · `user_id?` (FK, SetNull = giữ làm khách) · `seq?` · unique(`device_id`,`seq`)
+
+    ### device_logs
+    `id` PK · `device_id` (FK) · `level` (default `info`) · `message` (Text) · `timestamp`
+
+servers:
+  - url: http://localhost:6767/api/v1
+    description: Local dev (Express)
+
+tags:
+  - name: Auth
+    description: Đăng ký / đăng nhập / quên mật khẩu (public, trừ /me)
+  - name: Weights
+    description: Lịch sử cân (user xem của mình, admin xem hết)
+  - name: Device
+    description: Thông tin cân (cho user)
+  - name: Users
+    description: Hồ sơ + đổi mật khẩu + xoá tài khoản
+  - name: Claim
+    description: Claim-first — quét QR, giữ chỗ 30s, gán lượt cân cho user
+  - name: Admin
+    description: Analytics + cấu hình thiết bị (yêu cầu role admin)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [user, admin] }
+        notifyByEmail: { type: boolean }
+    Profile:
+      type: object
+      description: Profile đã "phẳng hoá" (gộp user_info lên root), bỏ field nhạy cảm.
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string }
+        notifyByEmail: { type: boolean }
+        joinDate: { type: string, format: date-time }
+        avatarUrl: { type: string, nullable: true }
+        coverUrl: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        bio: { type: string, nullable: true }
+        gender: { type: string, nullable: true, enum: [male, female, other] }
+        birthDate: { type: string, format: date, nullable: true }
+        heightCm: { type: number, nullable: true }
+    WeightRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        weight: { type: number }
+        status: { type: string, enum: [stable, unstable] }
+        timestamp: { type: string, format: date-time }
+        deviceId: { type: string }
+        userId: { type: integer, nullable: true }
+        seq: { type: integer, nullable: true }
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ─────────────── AUTH ───────────────
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Đăng ký tài khoản
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email: { type: string }
+                password: { type: string, minLength: 6 }
+                name: { type: string }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { description: Email đã tồn tại / dữ liệu sai }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Đăng nhập
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { description: Sai email/mật khẩu }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Đăng xuất (server stateless — FE tự xoá token)
+      security: []
+      responses:
+        '200': { description: OK }
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Gửi mã OTP 4 số đặt lại mật khẩu (email, hết hạn 5 phút)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties: { email: { type: string } }
+      responses:
+        '200': { description: Đã gửi (non-fatal nếu mail lỗi) }
+  /auth/verify-reset-code:
+    post:
+      tags: [Auth]
+      summary: Xác thực mã OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string }
+                code: { type: string }
+      responses:
+        '200': { description: Mã hợp lệ }
+        '400': { description: Mã sai/hết hạn }
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Đặt lại mật khẩu bằng mã OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, newPassword]
+              properties:
+                email: { type: string }
+                code: { type: string }
+                newPassword: { type: string, minLength: 6 }
+      responses:
+        '200': { description: Đổi mật khẩu OK }
+        '400': { description: Mã sai/hết hạn }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Lấy user hiện tại (hydrate sau login)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+        '401': { description: Chưa đăng nhập }
+
+  # ─────────────── WEIGHTS ───────────────
+  /weights:
+    get:
+      tags: [Weights]
+      summary: Lịch sử cân (admin → tất cả · user → của mình)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: array, items: { $ref: '#/components/schemas/WeightRecord' } }
+  /weights/latest:
+    get:
+      tags: [Weights]
+      summary: Lượt cân mới nhất (cùng filter rule)
+      responses:
+        '200': { description: OK }
+  /weights/{id}:
+    delete:
+      tags: [Weights]
+      summary: Xoá 1 lượt cân — CHỈ admin (requireAdmin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Đã xoá }
+        '403': { description: Không phải admin }
+        '404': { description: Record không tồn tại }
+
+  # ─────────────── DEVICE ───────────────
+  /device:
+    get:
+      tags: [Device]
+      summary: Thông tin cân mới nhất (status tính từ last_seen)
+      responses:
+        '200': { description: OK }
+
+  # ─────────────── USERS ───────────────
+  /users/profile:
+    get:
+      tags: [Users]
+      summary: Lấy hồ sơ (đã phẳng hoá)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+    put:
+      tags: [Users]
+      summary: Cập nhật hồ sơ (allow-list)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'Field users: name/email/notifyByEmail · field user_info: avatarUrl/coverUrl/phone/location/bio/gender/birthDate/heightCm'
+              properties:
+                name: { type: string }
+                email: { type: string }
+                notifyByEmail: { type: boolean }
+                avatarUrl: { type: string }
+                coverUrl: { type: string }
+                phone: { type: string }
+                location: { type: string }
+                bio: { type: string }
+                gender: { type: string, enum: [male, female, other] }
+                birthDate: { type: string, format: date }
+                heightCm: { type: number }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+  /users/change-password:
+    post:
+      tags: [Users]
+      summary: Đổi mật khẩu khi đã đăng nhập (verify mật khẩu cũ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 6 }
+      responses:
+        '200': { description: Đổi OK }
+        '400': { description: Mật khẩu cũ sai / mới < 6 ký tự }
+  /users/me:
+    delete:
+      tags: [Users]
+      summary: Xoá tài khoản (verify mật khẩu trong body)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties: { password: { type: string } }
+      responses:
+        '200': { description: Đã xoá (UserInfo+Ticket cascade; WeightRecord.userId→NULL) }
+        '400': { description: Sai mật khẩu }
+
+  # ─────────────── CLAIM ───────────────
+  /claim/availability:
+    get:
+      tags: [Claim]
+      summary: Kiểm tra cân còn trống không (public)
+      security: []
+      parameters:
+        - { name: deviceId, in: query, required: true, schema: { type: string } }
+        - { name: k, in: query, required: false, schema: { type: string }, description: QR secret (nếu đã rotate) }
+      responses:
+        '200': { description: '{ available } hoặc { available:false, busyUntil, busyUserMasked, secondsLeft }' }
+        '404': { description: device_not_found }
+        '410': { description: invalid_qr (QR đã đổi) }
+  /claim/reserve:
+    post:
+      tags: [Claim]
+      summary: Giữ chỗ 30s (requireAuth) — tạo claim ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId]
+              properties:
+                deviceId: { type: string }
+                k: { type: string }
+      responses:
+        '200': { description: '{ success, ticketId, expiresIn }' }
+        '409': { description: 'device_busy (user khác đang giữ) — { secondsLeft }' }
+        '410': { description: invalid_qr }
+        '404': { description: device_not_found }
+    delete:
+      tags: [Claim]
+      summary: Huỷ giữ chỗ (requireAuth) — xoá ticket của mình
+      responses:
+        '200': { description: '{ success }' }
+  /claim/status:
+    get:
+      tags: [Claim]
+      summary: Poll trạng thái claim (requireAuth)
+      parameters:
+        - { name: ticketId, in: query, required: true, schema: { type: integer } }
+        - { name: deviceId, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '{ claimed, weight, timestamp } | { claimed:false, expiresIn } | { expired:true }' }
+
+  # ─────────────── ADMIN (requireAuth + requireAdmin) ───────────────
+  /admin/stats/overview:
+    get:
+      tags: [Admin]
+      summary: KPI tổng quan + tỉ lệ guest/user
+      responses:
+        '200': { description: OK }
+        '403': { description: Không phải admin }
+  /admin/stats/weight-trend:
+    get:
+      tags: [Admin]
+      summary: Số lượt cân theo ngày
+      parameters:
+        - { name: range, in: query, schema: { type: integer, enum: [7, 30], default: 7 } }
+      responses:
+        '200': { description: OK }
+  /admin/stats/weight-distribution:
+    get:
+      tags: [Admin]
+      summary: Histogram phân bố cân nặng (bucket 10kg, width_bucket 40..100)
+      responses:
+        '200': { description: OK }
+  /admin/devices:
+    get:
+      tags: [Admin]
+      summary: Danh sách mọi thiết bị + health (online tính từ last_seen)
+      responses:
+        '200': { description: OK }
+  /admin/activity:
+    get:
+      tags: [Admin]
+      summary: Nhật ký thao tác/sự kiện gần nhất (device_logs)
+      parameters:
+        - { name: deviceId, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+      responses:
+        '200': { description: OK }
+  /admin/devices/{id}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết 1 thiết bị + sync state
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: deviceId (string MAC) }
+      responses:
+        '200': { description: OK }
+  /admin/devices/{id}/config:
+    post:
+      tags: [Admin]
+      summary: Cập nhật cấu hình (name/caliFactor/offset) — lưu DB + publish MQTT update_config
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                caliFactor: { type: number }
+                offset: { type: integer }
+      responses:
+        '200': { description: 'Đã lưu (pending tới khi ESP32 gửi config_ack)' }
+  /admin/devices/{id}/wifi:
+    post:
+      tags: [Admin]
+      summary: Cập nhật WiFi (ssid/password) — publish MQTT update_wifi, chờ wifi_ack
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ssid, password]
+              properties:
+                ssid: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: 'Đã gửi (pending wifi_ack)' }
+  /admin/devices/{id}/rotate-qr:
+    post:
+      tags: [Admin]
+      summary: Đổi mã claim (revoke QR cũ + xoá ticket active của device)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '{ success, claimSecret, claimRotatedAt }' }

@@ -16,7 +16,7 @@ export const DeviceInfoCard = ({ info }) => {
   });
 
   return (
-    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-6">
+    <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6">
       <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Device Information (ESP32)</h3>
       <div className="space-y-4">
         

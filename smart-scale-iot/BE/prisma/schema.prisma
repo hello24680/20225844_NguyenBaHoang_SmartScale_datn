@@ -1,62 +1,132 @@
-// Cấu hình Prisma Client
+// Prisma Client config
 generator client {
   provider = "prisma-client-js"
 }
 
-// Cấu hình kết nối PostgreSQL
+// PostgreSQL connection
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// Bảng thiết bị (ESP32)
+// ============ AUTH ============
+model User {
+  id                 Int       @id @default(autoincrement())
+  email              String    @unique @db.VarChar(150)
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  name               String    @db.VarChar(100)
+  role               String    @default("user") @db.VarChar(20) // "user" | "admin"
+  notifyByEmail      Boolean   @default(false) @map("notify_by_email") // bật/tắt nhận email khi cân
+  lastLogin          DateTime? @map("last_login") @db.Timestamp(6)
+  resetCode          String?   @map("reset_code") @db.VarChar(10)
+  resetCodeExpiresAt DateTime? @map("reset_code_expires_at") @db.Timestamp(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  info    UserInfo?
+  weights WeightRecord[]
+  ticket  ClaimTicket?
+
+  @@map("users")
+}
+
+// ============ PROFILE (1-1 với User) ============
+model UserInfo {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @unique @map("user_id")
+  avatarUrl String?   @map("avatar_url") @db.Text
+  coverUrl  String?   @map("cover_url") @db.Text
+  phone     String?   @db.VarChar(30)
+  location  String?   @db.VarChar(100)
+  bio       String?   @db.Text
+  gender    String?   @db.VarChar(10) // "male" | "female" | "other"
+  birthDate DateTime? @map("birth_date") @db.Date
+  heightCm  Float?    @map("height_cm")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_info")
+}
+
+// ============ DEVICE ============
 model Device {
   id         Int      @id @default(autoincrement())
   deviceId   String   @unique @map("device_id") @db.VarChar(100)
   name       String   @db.VarChar(100)
   status     String   @default("offline") @db.VarChar(20)
-  caliFactor Float    @default(-20498.12) @map("cali_factor")
-  offset     BigInt   @default(0)
+  caliFactor Float    @default(20498.12) @map("cali_factor")
+  offset     Int      @default(0)
   lastSeen   DateTime @default(now()) @map("last_seen") @db.Timestamp(6)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  
-  // Quan hệ 1-nhiều với weight_data
-  weights    WeightData[]
-  
+  rssi       Int?     // dBm — cường độ wifi gần nhất (từ heartbeat)
+  uptimeSec  Int?     @map("uptime_sec") // số giây thiết bị đã chạy (từ heartbeat)
+
+  // Sync tracking — chờ ESP32 ACK qua MQTT sau khi admin update config/wifi
+  configPendingSince DateTime? @map("config_pending_since") @db.Timestamp(6)
+  configSyncedAt     DateTime? @map("config_synced_at") @db.Timestamp(6)
+  wifiPendingSince   DateTime? @map("wifi_pending_since") @db.Timestamp(6)
+  wifiSyncedAt       DateTime? @map("wifi_synced_at") @db.Timestamp(6)
+  wifiSyncFailed     Boolean   @default(false) @map("wifi_sync_failed")
+
+  // QR rotation — admin có thể đổi mã claim để revoke QR cũ.
+  // null = chưa rotate (public access, backward compat). Set = required k=secret match.
+  claimSecret    String?   @map("claim_secret") @db.VarChar(64)
+  claimRotatedAt DateTime? @map("claim_rotated_at") @db.Timestamp(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  weights WeightRecord[]
+  logs    DeviceLog[]
+  tickets ClaimTicket[]
+
   @@map("devices")
 }
 
-// Bảng dữ liệu cân
-model WeightData {
+// ============ CLAIM TICKET (claim-first mechanism, TTL 30s) ============
+model ClaimTicket {
   id        Int      @id @default(autoincrement())
-  weight    Decimal  @db.Decimal(10, 3)
-  status    String   @db.VarChar(20)
-  timestamp DateTime @default(now()) @db.Timestamp(6)
+  userId    Int      @unique @map("user_id")
   deviceId  String   @map("device_id") @db.VarChar(100)
-  
-  // Quan hệ nhiều-1 với device
-  device    Device   @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
-  
-  // Index để tối ưu query
-  @@index([deviceId])
-  @@index([timestamp(sort: Desc)])
-  @@map("weight_data")
+  expiresAt DateTime @map("expires_at") @db.Timestamp(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+
+  @@index([deviceId, expiresAt])
+  @@map("claim_tickets")
 }
 
-// Bảng người dùng
-model User {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(100)
-  email       String   @unique @db.VarChar(100)
-  phone       String?  @db.VarChar(50)
-  location    String?  @db.VarChar(100)
-  bio         String?  @db.Text
-  password    String   @db.VarChar(255)
-  avatarUrl   String?  @map("avatar_url") @db.Text
-  coverUrl    String?  @map("cover_url") @db.Text
-  joinDate    String   @default("August 2023") @map("join_date") @db.VarChar(50)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
-  
-  @@map("users")
+// ============ WEIGHT RECORD ============
+model WeightRecord {
+  id        Int      @id @default(autoincrement())
+  weight    Decimal  @db.Decimal(6, 3)
+  status    String   @default("stable") @db.VarChar(20)
+  timestamp DateTime @default(now()) @db.Timestamp(6)
+  deviceId  String   @map("device_id") @db.VarChar(100)
+  userId    Int?     @map("user_id")
+  seq       Int?
+
+  device Device @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([deviceId, seq])
+  @@index([userId])
+  @@index([deviceId])
+  @@index([timestamp(sort: Desc)])
+  @@map("weight_records")
+}
+
+// ============ DEVICE LOG ============
+model DeviceLog {
+  id        Int      @id @default(autoincrement())
+  deviceId  String   @map("device_id") @db.VarChar(100)
+  level     String   @default("info") @db.VarChar(10)
+  message   String   @db.Text
+  timestamp DateTime @default(now()) @db.Timestamp(6)
+
+  device Device @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+
+  @@index([deviceId, timestamp(sort: Desc)])
+  @@map("device_logs")
 }

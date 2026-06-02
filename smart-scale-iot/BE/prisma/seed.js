@@ -3,37 +3,77 @@ const bcrypt = require('bcrypt');
 
 const prisma = new PrismaClient();
 
-const seedUser = async () => {
-  const hashedPassword = await bcrypt.hash('demo123', 10);
-  
-  const user = await prisma.user.upsert({
-    where: { email: 'alex.johnson@smartscale.iot' },
+const main = async () => {
+  console.log('Seeding database...');
+
+  const adminPass = await bcrypt.hash('admin123', 10);
+  const userPass  = await bcrypt.hash('user123', 10);
+
+  const admin = await prisma.user.upsert({
+    where: { email: 'admin@smartscale.iot' },
     update: {},
     create: {
-      name: 'Alex Johnson',
-      email: 'alex.johnson@smartscale.iot',
-      phone: '+1 (555) 123-4567',
-      location: 'San Francisco, CA',
-      bio: 'Fitness enthusiast tracking my progress daily. Love cycling and swimming.',
-      password: hashedPassword,
-      avatarUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBXKPLYnrBjhuakf0rkrK7I87OON1_Bi7VBb5OY1VeKQPxIJZj_BwMBG9ENLP5Uw3AK6I9QhRFpKAGyUALKJn-AjRPcCtzRf_dDVqahRUmfNb9Oof5ulci_xlNyw2lGeVSVK91dMEr-dsTKQ6_5EdliHEapxSxGZ5DKfzXfgg7soEEIoG8qUJX7SV_D1YQqG01aJrUs_H-mml1mQXqFlJ7_ev1xVWohNZuhCnH01EPex6ybPLJMqdShB9sXIXHaGkoGAnrPG0MuZXAw',
-      coverUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
-      joinDate: 'August 2023'
+      email: 'admin@smartscale.iot',
+      passwordHash: adminPass,
+      name: 'Admin',
+      role: 'admin',
+      info: {
+        create: {
+          location: 'B1 - HUST',
+          heightCm: 172,
+          bio: 'System administrator'
+        }
+      }
     }
   });
 
-  console.log('✅ Seeded user:', user.email);
-};
+  const user = await prisma.user.upsert({
+    where: { email: 'user@smartscale.iot' },
+    update: {},
+    create: {
+      email: 'user@smartscale.iot',
+      passwordHash: userPass,
+      name: 'Demo User',
+      role: 'user',
+      info: {
+        create: {
+          gender: 'male',
+          heightCm: 168,
+          bio: 'Demo account for testing weight tracking'
+        }
+      }
+    }
+  });
 
-const main = async () => {
-  console.log('🌱 Seeding database...');
-  await seedUser();
-  console.log('✅ Seeding complete!');
+  const device = await prisma.device.upsert({
+    where: { deviceId: 'scale-demo01' },
+    update: {},
+    create: {
+      deviceId: 'scale-demo01',
+      name: 'Smart Scale Demo',
+      status: 'offline'
+    }
+  });
+
+  // Reset sample weight records to avoid duplicating on re-seed
+  await prisma.weightRecord.deleteMany({ where: { deviceId: device.deviceId } });
+  await prisma.weightRecord.createMany({
+    data: [
+      { deviceId: device.deviceId, weight: 62.350, status: 'stable', userId: user.id },
+      { deviceId: device.deviceId, weight: 62.500, status: 'stable', userId: user.id },
+      { deviceId: device.deviceId, weight: 70.100, status: 'stable', userId: null }, // guest
+    ]
+  });
+
+  console.log(`  user (admin) : ${admin.email}    [password: admin123]`);
+  console.log(`  user (demo)  : ${user.email}     [password: user123]`);
+  console.log(`  device       : ${device.deviceId}`);
+  console.log('Seeding complete.');
 };
 
 main()
   .catch((e) => {
-    console.error('❌ Seeding error:', e);
+    console.error('Seeding error:', e);
     process.exit(1);
   })
   .finally(async () => {

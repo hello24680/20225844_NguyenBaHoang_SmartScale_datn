@@ -2,21 +2,24 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { prisma } = require('./config');
-const { initMQTT } = require('./config/mqtt');
-const { setupMQTTHandlers } = require('./libs/mqttHandler');
 const { API_PREFIX } = require('./config/constants');
 const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
+const mqttPublisher = require('./lib/mqttPublisher');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 6767;
 
 // Create Express app
 const app = express();
 
 // Middlewares
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  credentials: false  // dùng Authorization header, không phải cookie
+}));
+// limit 5mb: avatar/cover gửi dưới dạng base64 trong JSON (mặc định 100kb → ảnh cover sẽ 413)
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
 // Welcome route
 app.get('/', (req, res) => {
@@ -55,10 +58,8 @@ const startServer = async () => {
     // Test database
     await testDatabaseConnection();
 
-    // Initialize MQTT
-    console.log('[Server] Initializing MQTT...');
-    const mqttClient = initMQTT();
-    setupMQTTHandlers(mqttClient);
+    // Init MQTT publisher (publish-only, for admin REST → ESP32 cmd)
+    mqttPublisher.init();
 
     // Start HTTP server
     app.listen(PORT, () => {

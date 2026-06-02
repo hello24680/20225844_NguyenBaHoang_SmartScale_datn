@@ -1,36 +1,26 @@
-import { apiClient } from './apiClient';
+import { apiClient, apiClientRaw } from './apiClient';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-
-// Get user profile
 const getProfile = async () => {
   return await apiClient.get('/api/v1/users/profile');
 };
 
-// Update user profile
 const updateProfile = async (userData) => {
-  const response = await fetch(`${API_BASE_URL}/api/v1/users/profile`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(userData)
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
-
-  const data = await response.json();
-  
-  if (!data.success) {
-    throw new Error(data.message || 'Failed to update profile');
-  }
-
-  return data.data;
+  return await apiClient.put('/api/v1/users/profile', userData);
 };
 
-export const userService = {
-  getProfile,
-  updateProfile
+// Đổi mật khẩu khi đã đăng nhập (verify mật khẩu cũ ở BE)
+const changePassword = async (currentPassword, newPassword) => {
+  return await apiClient.post('/api/v1/users/change-password', { currentPassword, newPassword });
 };
+
+// Bật/tắt nhận email cân — lưu qua updateProfile (field nằm trong allow-list BE)
+const updateNotify = async (notifyByEmail) => {
+  return await apiClient.put('/api/v1/users/profile', { notifyByEmail });
+};
+
+// Xoá tài khoản — DELETE có body (mật khẩu xác nhận) → dùng apiClientRaw (axios body qua config.data)
+const deleteAccount = async (password) => {
+  return await apiClientRaw.delete('/api/v1/users/me', { data: { password } });
+};
+
+export const userService = { getProfile, updateProfile, changePassword, updateNotify, deleteAccount };

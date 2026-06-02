@@ -4,6 +4,7 @@
 
 #include "device_config.h"
 #include "constants.h"
+#include "scale_sensor.h"
 #include <esp_system.h>
 #include <Preferences.h>
 
@@ -56,14 +57,18 @@ void device_update_config(const String& name, float caliFactor, long offset) {
   }
   if (caliFactor != 0) {
     globalConfig.caliFactor = caliFactor;
+    // Apply runtime: HX711 dùng factor mới ngay không cần reboot
+    scale_apply_calibration(caliFactor);
   }
   globalConfig.offset = offset;
-  
+  // Apply runtime: dịch zero theo offset mới ngay (không cần reboot)
+  scale_apply_offset(offset);
+
   Serial.println("[Device] Config updated:");
   Serial.print("  Name: "); Serial.println(globalConfig.name);
   Serial.print("  CaliFactor: "); Serial.println(globalConfig.caliFactor);
   Serial.print("  Offset: "); Serial.println(globalConfig.offset);
-  
+
   // Save to NVS for persistence
   device_save_config();
 }

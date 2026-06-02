@@ -14,6 +14,9 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <LittleFS.h>
+#include <ArduinoJson.h>
+#include "device_config.h"
 
 // External state machine variables from main.cpp
 extern bool weighing_in_progress;
@@ -305,26 +308,20 @@ void handle_api_start_weigh() {
  * API: Get weighing status
  */
 void handle_api_status() {
-    extern int countdown_value;
-    
-    String state_text = "Ready";
+    String state_text = "Sẵn sàng";
     switch (current_state) {
-        case 0: state_text = "Sẵn sàng"; break;  // IDLE
-        case 1: state_text = "Xóa cân"; break;  // TARE_COUNTDOWN
-        case 2: state_text = "Đang tare"; break;  // TARING
-        case 3: state_text = "Đặt vật"; break;  // WEIGH_COUNTDOWN
-        case 4: state_text = "Đang cân"; break;  // WEIGHING
-        case 5: state_text = "Hoàn thành"; break;  // COMPLETE
+        case 0: state_text = "Sẵn sàng"; break;   // W_IDLE
+        case 1: state_text = "Đang cân"; break;    // W_SETTLING
+        case 2: state_text = "Hoàn thành"; break;  // W_COMPLETE
     }
-    
+
     String json = "{";
     json += "\"busy\":" + String(weighing_in_progress ? "true" : "false") + ",";
     json += "\"state\":" + String(current_state) + ",";
     json += "\"state_text\":\"" + state_text + "\",";
-    json += "\"countdown\":" + String(countdown_value) + ",";
     json += "\"weight\":" + String(last_weight, 2);
     json += "}";
-    
+
     weigh_server->send(200, "application/json", json);
 }
 
@@ -576,17 +573,22 @@ bool wifi_update_credentials(const String& ssid, const String& password) {
     Serial.println("\n[WiFi] Updating credentials...");
     Serial.print("[WiFi] New SSID: ");
     Serial.println(ssid);
-    
+
+    // Backup old SSID để log nếu rollback (NVS giữ creds cũ chưa save mới)
+    String oldSsid = WiFi.SSID();
+    Serial.print("[WiFi] Backup old SSID: ");
+    Serial.println(oldSsid);
+
     // Disconnect current WiFi
     WiFi.disconnect();
     delay(100);
-    
-    // Try to connect to new WiFi
+
+    // Try to connect to new WiFi với 15s timeout (30 × 500ms)
     WiFi.begin(ssid.c_str(), password.c_str());
-    
-    Serial.println("[WiFi] Connecting to new WiFi...");
+
+    Serial.println("[WiFi] Connecting to new WiFi (15s timeout)...");
     int attempts = 0;
-    while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
         delay(500);
         Serial.print(".");
         attempts++;
@@ -688,7 +690,7 @@ void wifi_config_force_ap() {
     Serial.println("[WiFi] This will take 5 minutes or until configured");
     Serial.println("[WiFi] ========================================\n");
     
-    oled_show_message("WiFi Config...");
+    oled_set_page(OLED_AP_CONFIG);  // OLED page system handles display
     
     // Stop weighing web server to free port 80
     if (weigh_server != nullptr) {
@@ -729,11 +731,8 @@ bool wifi_get_weigh_status() {
 String wifi_get_weigh_state() {
     switch (current_state) {
         case 0: return "IDLE";
-        case 1: return "TARE_COUNTDOWN";
-        case 2: return "TARING";
-        case 3: return "WEIGH_COUNTDOWN";
-        case 4: return "WEIGHING";
-        case 5: return "COMPLETE";
+        case 1: return "SETTLING";
+        case 2: return "COMPLETE";
         default: return "UNKNOWN";
     }
 }
@@ -751,3 +750,278 @@ float wifi_get_last_weight() {
 void wifi_trigger_weigh() {
     start_weighing();
 }
+
+// =====================================================================
+// v2 (29/05/2026) — Non-blocking WiFi/AP/Offline state machine
+// Thay luong blocking wifi_config_init()/WiFiSelfEnroll.
+// Ref: docs/review/design/sta-ap-design.md + planning/sta-ap-implementation-plan.md
+// (Cac ham cu wifi_config_init/_force_ap/_check_connection con day nhung
+//  KHONG con duoc goi — don han + tach file la task refactor rieng.)
+// =====================================================================
+
+static Preferences wifiPrefs;
+
+enum WifiState { WST_STA_TRY, WST_DEFAULT_TRY, WST_STA_RUN, WST_STA_RECONNECT, WST_OFFLINE, WST_AP };
+static WifiState wstate = WST_OFFLINE;
+static uint32_t  wstate_since = 0;
+static bool      boot_from_empty_nvs = false;
+
+// AP portal (192.168.4.1)
+static WebServer apServer(80);
+static DNSServer apDns;
+
+// ---- NVS credential helpers ----
+bool wifi_creds_load(String& ssid, String& pass) {
+  wifiPrefs.begin("wifi", true);
+  ssid = wifiPrefs.getString("ssid", "");
+  pass = wifiPrefs.getString("pass", "");
+  wifiPrefs.end();
+  return ssid.length() > 0;
+}
+bool wifi_creds_save(const String& ssid, const String& pass) {
+  wifiPrefs.begin("wifi", false);
+  wifiPrefs.putString("ssid", ssid);
+  wifiPrefs.putString("pass", pass);
+  wifiPrefs.end();
+  Serial.printf("[WiFi] creds saved: %s\n", ssid.c_str());
+  return true;
+}
+bool wifi_creds_clear() {
+  wifiPrefs.begin("wifi", false);
+  bool ok = wifiPrefs.clear();
+  wifiPrefs.end();
+  return ok;
+}
+void wifi_set_force_ap_flag() {
+  wifiPrefs.begin("wifi", false);
+  wifiPrefs.putBool("force_ap", true);
+  wifiPrefs.end();
+}
+bool wifi_take_force_ap_flag() {
+  wifiPrefs.begin("wifi", false);
+  bool f = wifiPrefs.getBool("force_ap", false);
+  if (f) wifiPrefs.putBool("force_ap", false);
+  wifiPrefs.end();
+  return f;
+}
+
+// Dung web can local de nhuong port 80 cho AP portal
+void wifi_stop_weigh_server() {
+  if (weigh_server != nullptr) {
+    weigh_server->stop();
+    delete weigh_server;
+    weigh_server = nullptr;
+    Serial.println("[Web] weigh server stopped");
+  }
+}
+
+// ---- LittleFS static file serving ----
+static String contentType(const String& path) {
+  if (path.endsWith(".html")) return "text/html";
+  if (path.endsWith(".css"))  return "text/css";
+  if (path.endsWith(".js"))   return "application/javascript";
+  return "text/plain";
+}
+static bool serveFile(const String& path) {
+  if (!LittleFS.exists(path)) return false;
+  File f = LittleFS.open(path, "r");
+  apServer.streamFile(f, contentType(path));
+  f.close();
+  return true;
+}
+
+// ---- portal handlers ----
+static void handlePortalRoot() {
+  if (!serveFile("/portal.html")) {
+    apServer.send(200, "text/html",
+      "<h3>Chua upload LittleFS</h3><p>Chay: pio run -t uploadfs</p>");
+  }
+}
+static void handleInfo() {
+  DeviceConfig c = device_get_config();
+  StaticJsonDocument<192> doc;
+  doc["deviceId"] = c.deviceId;
+  doc["mac"]      = WiFi.macAddress();
+  doc["fw"]       = "v0.4-staap";
+  String out; serializeJson(doc, out);
+  apServer.send(200, "application/json", out);
+}
+static void handleScan() {
+  int n = WiFi.scanNetworks();
+  StaticJsonDocument<1024> doc;
+  JsonArray arr = doc.to<JsonArray>();
+  for (int i = 0; i < n && i < 15; i++) {
+    JsonObject o = arr.createNestedObject();
+    o["ssid"] = WiFi.SSID(i);
+    o["rssi"] = WiFi.RSSI(i);
+  }
+  String out; serializeJson(doc, out);
+  WiFi.scanDelete();
+  apServer.send(200, "application/json", out);
+}
+// Bug-fix loi: test ket noi STA bang creds moi TRUOC khi luu.
+static void handleSave() {
+  String ssid = apServer.arg("ssid");
+  String pass = apServer.arg("pass");
+  ssid.trim();
+  if (ssid.length() == 0 || pass.length() < 8) {
+    apServer.send(400, "application/json",
+      "{\"ok\":false,\"error\":\"ssid trong hoac pass < 8 ky tu\"}");
+    return;
+  }
+  Serial.printf("[Portal] test-connect '%s'...\n", ssid.c_str());
+  WiFi.begin(ssid.c_str(), pass.c_str());      // AP_STA: AP van giu
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 12000) {
+    delay(200);
+    apDns.processNextRequest();
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("[Portal] test OK -> luu + reboot");
+    wifi_creds_save(ssid, pass);
+    if (!serveFile("/success.html")) {
+      apServer.send(200, "text/html", "<h3>Da luu. Dang khoi dong lai...</h3>");
+    }
+    delay(1000);
+    ESP.restart();                              // creds da verify -> boot STA khong loop
+  } else {
+    Serial.println("[Portal] test FAIL -> giu AP");
+    WiFi.disconnect();
+    apServer.send(400, "application/json",
+      "{\"ok\":false,\"error\":\"connect_failed\"}");
+  }
+}
+static void handleCaptive() {
+  if (serveFile(apServer.uri())) return;        // static file (style.css, app.js)
+  apServer.sendHeader("Location", "http://192.168.4.1/", true);
+  apServer.send(302, "text/plain", "");
+}
+
+// ---- AP mode (non-blocking) ----
+void wifi_enter_ap() {
+  Serial.println("[WiFi] === AP MODE ===");
+  wifi_stop_weigh_server();
+  // LittleFS đã mount 1 lần trong setup() (main.cpp) — KHÔNG remount ở đây (tránh hỏng FS).
+
+  WiFi.mode(WIFI_AP_STA);    // AP_STA: /scan + /save test-connect can STA
+  String mac = device_get_config().deviceId;       // 12 hex
+  String suffix = (mac.length() >= 4) ? mac.substring(mac.length() - 4) : mac;
+  String apSsid = "SmartScale-" + suffix;
+  IPAddress ip(192, 168, 4, 1);
+  WiFi.softAPConfig(ip, ip, IPAddress(255, 255, 255, 0));
+  WiFi.softAP(apSsid.c_str(), "12345678");
+  delay(200);
+  Serial.printf("[WiFi] AP '%s' ip=%s\n", apSsid.c_str(), WiFi.softAPIP().toString().c_str());
+
+  apDns.start(53, "*", ip);
+  apServer.on("/",     HTTP_GET,  handlePortalRoot);
+  apServer.on("/info", HTTP_GET,  handleInfo);
+  apServer.on("/scan", HTTP_GET,  handleScan);
+  apServer.on("/save", HTTP_POST, handleSave);
+  apServer.onNotFound(handleCaptive);
+  apServer.begin();
+
+  oled_set_page(OLED_AP_CONFIG);
+  wstate = WST_AP;
+  wstate_since = millis();
+}
+
+// ---- state helpers ----
+static void wifi_on_connected() {
+  wstate = WST_STA_RUN;
+  Serial.printf("[WiFi] STA_RUN ip=%s rssi=%d\n",
+                WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  wifi_start_weigh_server();
+}
+static void wifi_enter_offline() {
+  wstate = WST_OFFLINE;
+  Serial.println("[WiFi] === OFFLINE (van can, khong AP, khong retry) ===");
+}
+
+void wifi_setup() {
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+
+  if (wifi_take_force_ap_flag()) {
+    Serial.println("[WiFi] force_ap flag -> AP");
+    wifi_enter_ap();
+    return;
+  }
+
+  String ssid, pass;
+  if (wifi_creds_load(ssid, pass)) {
+    boot_from_empty_nvs = false;
+    Serial.printf("[WiFi] STA try '%s'\n", ssid.c_str());
+    WiFi.begin(ssid.c_str(), pass.c_str());
+    wstate = WST_STA_TRY; wstate_since = millis();
+    return;
+  }
+
+  // NVS trong (chua tung cau hinh)
+#if ENABLE_DEFAULT_WIFI
+  boot_from_empty_nvs = true;
+  Serial.println("[WiFi] NVS trong -> thu DEFAULT_WIFI (dev)");
+  WiFi.begin(DEFAULT_WIFI_SSID, DEFAULT_WIFI_PASSWORD);
+  wstate = WST_DEFAULT_TRY; wstate_since = millis();
+#else
+  Serial.println("[WiFi] NVS trong -> AP (first boot)");
+  wifi_enter_ap();
+#endif
+}
+
+void wifi_tick() {
+  uint32_t now = millis();
+  switch (wstate) {
+    case WST_STA_TRY:
+      if (WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
+      else if (now - wstate_since > STA_CONNECT_TIMEOUT_MS) {
+#if ENABLE_DEFAULT_WIFI
+        Serial.println("[WiFi] STA fail -> DEFAULT_WIFI (dev)");
+        boot_from_empty_nvs = false;       // creds ton tai nhung fail -> OFFLINE neu default cung fail
+        WiFi.begin(DEFAULT_WIFI_SSID, DEFAULT_WIFI_PASSWORD);
+        wstate = WST_DEFAULT_TRY; wstate_since = now;
+#else
+        wifi_enter_offline();
+#endif
+      }
+      break;
+
+    case WST_DEFAULT_TRY:
+      if (WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
+      else if (now - wstate_since > DEFAULT_CONNECT_TIMEOUT_MS) {
+        if (boot_from_empty_nvs) wifi_enter_ap();   // chua tung cau hinh -> AP
+        else                     wifi_enter_offline();
+      }
+      break;
+
+    case WST_STA_RUN:
+      if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("[WiFi] lost -> RECONNECT");
+        wstate = WST_STA_RECONNECT; wstate_since = now;
+        WiFi.reconnect();
+      }
+      break;
+
+    case WST_STA_RECONNECT:
+      if (WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
+      else if (now - wstate_since > STA_RECONNECT_TIMEOUT_MS) { wifi_enter_offline(); }
+      break;
+
+    case WST_OFFLINE:
+      // Bo retry STA chu dong (theo yeu cau: can dat o B1, co kiem tra dinh ky).
+      // Van tu hoi phuc neu WiFi tu len lai; muon doi WiFi -> BT3 long-press vao AP.
+      if (WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
+      break;
+
+    case WST_AP:
+      apDns.processNextRequest();
+      apServer.handleClient();
+      if (now - wstate_since > AP_TIMEOUT_MS) {
+        Serial.println("[WiFi] AP timeout 5' -> reboot");
+        ESP.restart();
+      }
+      break;
+  }
+}
+
+bool wifi_is_offline() { return wstate == WST_OFFLINE; }

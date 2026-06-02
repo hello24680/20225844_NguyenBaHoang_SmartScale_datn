@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "worker": "node src/worker/index.js",
+    "dev:worker": "nodemon src/worker/index.js",
     "seed": "node prisma/seed.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -23,7 +25,9 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
     "mqtt": "^5.14.1",
+    "nodemailer": "^8.0.10",
     "nodemon": "^3.1.11",
     "prisma": "^5.22.0"
   }

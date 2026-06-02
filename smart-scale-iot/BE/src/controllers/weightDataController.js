@@ -1,50 +1,42 @@
 const weightDataService = require('../services/weightDataService');
+const prisma = require('../config/prisma.client');
 
-// GET /api/weights - Get weight list (50 latest records)
+// Helper: admin xem hết, user chỉ xem của mình
+const ownerFilter = (req) => req.user?.role === 'admin' ? undefined : req.user?.id;
+
+// GET /api/v1/weights?limit=&offset=
 const getWeights = async (req, res, next) => {
   try {
-    const weightDataList = await weightDataService.getWeights(50);
-    
-    res.json({
-      success: true,
-      data: weightDataList,
+    const limit = parseInt(req.query.limit) || 50;
+    const offset = parseInt(req.query.offset) || 0;
+    const data = await weightDataService.getWeights({
+      userId: ownerFilter(req),
+      limit,
+      offset
     });
-  } catch (error) {
-    next(error);
-  }
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
 };
 
-// GET /api/weights/latest - Get latest weight
+// GET /api/v1/weights/latest
 const getLatest = async (req, res, next) => {
   try {
-    const latest = await weightDataService.getLatestWeight();
-    
-    res.json({
-      success: true,
-      data: latest,
-    });
-  } catch (error) {
-    next(error);
-  }
+    const data = await weightDataService.getLatestWeight({ userId: ownerFilter(req) });
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
 };
 
-// DELETE /api/weights/:id - Delete weight record
+// DELETE /api/v1/weights/:id — chỉ admin (gate requireAdmin ở route); xoá được mọi record kể cả guest
 const deleteWeight = async (req, res, next) => {
   try {
-    const { id } = req.params;
+    const id = parseInt(req.params.id);
+    const record = await prisma.weightRecord.findUnique({ where: { id } });
+    if (!record) {
+      return res.status(404).json({ success: false, message: 'Record không tồn tại' });
+    }
     await weightDataService.deleteWeight(id);
-    
-    res.json({
-      success: true,
-      message: 'Weight record deleted successfully',
-    });
-  } catch (error) {
-    next(error);
-  }
+    res.json({ success: true, message: 'Đã xoá' });
+  } catch (err) { next(err); }
 };
 
-module.exports = {
-  getWeights,
-  getLatest,
-  deleteWeight,
-};
+module.exports = { getWeights, getLatest, deleteWeight };

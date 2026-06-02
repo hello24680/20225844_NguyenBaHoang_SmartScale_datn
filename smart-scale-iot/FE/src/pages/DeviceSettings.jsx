@@ -1,221 +1,260 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { deviceService } from '../services/deviceService';
-import { connectMqtt, sendConfigUpdate, sendWifiUpdate, onConfigResponse } from '../services/mqttService';
+import { adminService } from '../services/adminService';
+import { usePreferences } from '../hooks/usePreferences';
 import { ConfigStatus } from '../constants/scaleConstants';
 import { SettingsSidebar } from '../components/deviceSettings/SettingsSidebar';
 import { GeneralTab } from '../components/deviceSettings/GeneralTab';
 import { NetworkTab } from '../components/deviceSettings/NetworkTab';
+import QrCard from '../components/settings/QrCard';
 
-// MOCK DATA - Device Information
-const MOCK_DEVICE_INFO = {
-  model: "ESP32-S3-WROOM",
-};
-
-// Settings Tabs Configuration
+// Settings Tabs Configuration (labelKey → i18n)
 const SETTINGS_TABS = [
-  { id: 'general', label: 'General', icon: 'tune' },
-  { id: 'wifi', label: 'Network', icon: 'wifi' },
+  { id: 'general', labelKey: 'dev.tab.general', icon: 'tune' },
+  { id: 'wifi',    labelKey: 'dev.tab.network', icon: 'wifi' },
+  { id: 'qr',      labelKey: 'dev.tab.qr',      icon: 'qr_code_2' },
 ];
 
+const REFETCH_AFTER_SUBMIT_MS = 5000;
+
 export const DeviceSettings = () => {
+  const { t } = usePreferences();
   const [activeTab, setActiveTab] = useState('general');
   const [loading, setLoading] = useState(true);
-  
-  // General settings state
+
+  const [devices, setDevices] = useState([]);
+  const [selectedId, setSelectedId] = useState('');
+
   const [deviceName, setDeviceName] = useState('');
   const [caliFactor, setCaliFactor] = useState('');
   const [offset, setOffset] = useState('');
   const [configStatus, setConfigStatus] = useState(ConfigStatus.IDLE);
   const [configMessage, setConfigMessage] = useState('');
-  
-  // Network settings state
+
   const [ssid, setSsid] = useState('');
   const [password, setPassword] = useState('');
   const [wifiStatus, setWifiStatus] = useState(ConfigStatus.IDLE);
   const [wifiMessage, setWifiMessage] = useState('');
   const [currentSsid, setCurrentSsid] = useState('');
   const [isConnected, setIsConnected] = useState(false);
-  
-  // Timeout ref for WiFi connection
-  const wifiTimeoutRef = useRef(null);
 
-  // Device info state
   const [deviceInfo, setDeviceInfo] = useState({
-    deviceId: '',
-    name: '',
-    caliFactor: ''
+    deviceId: '', name: '', caliFactor: '',
+    configPendingSince: null, configSyncedAt: null,
+    wifiPendingSince: null, wifiSyncedAt: null, wifiSyncFailed: false,
+    claimSecret: null, claimRotatedAt: null,
   });
 
-  // Load device info from BE on mount
-  useEffect(() => {
-    const loadDeviceInfo = async () => {
-      try {
-        await connectMqtt();
-        const info = await deviceService.getInfo();
-        setDeviceName(info.name);
-        setCaliFactor(info.caliFactor.toString());
-        setOffset(info.offset.toString());
+  const refetchTimeoutRef = useRef(null);
+
+  const loadDeviceInfo = async (id) => {
+    if (!id) return;
+    try {
+      const adminResp = await adminService.getDevice(id);
+      const d = adminResp?.device;
+      if (d) {
+        setDeviceName(d.name || '');
+        setCaliFactor(String(d.caliFactor ?? ''));
+        setOffset(String(d.offset ?? 0));
         setDeviceInfo({
-          deviceId: info.deviceId,
-          name: info.name,
-          caliFactor: info.caliFactor
+          deviceId: d.deviceId,
+          name: d.name,
+          caliFactor: d.caliFactor,
+          configPendingSince: d.configPendingSince,
+          configSyncedAt: d.configSyncedAt,
+          wifiPendingSince: d.wifiPendingSince,
+          wifiSyncedAt: d.wifiSyncedAt,
+          wifiSyncFailed: d.wifiSyncFailed,
+          claimSecret: d.claimSecret,
+          claimRotatedAt: d.claimRotatedAt,
         });
-        setLoading(false);
-      } catch (error) {
-        console.error('Failed to load device info:', error);
-        setLoading(false);
       }
-    };
-
-    loadDeviceInfo();
-
-    // Subscribe to config responses from ESP32
-    const unsubscribe = onConfigResponse((response) => {
-      console.log('[DeviceSettings] Config response:', response);
-      
-      if (response.type === 'config_update') {
-        if (response.success) {
-          setConfigStatus(ConfigStatus.SUCCESS);
-          setConfigMessage('Device configuration updated successfully');
-          
-          // Auto-reload device info from API after successful update
-          setTimeout(async () => {
-            try {
-              const info = await deviceService.getInfo();
-              setDeviceInfo({
-                deviceId: info.deviceId,
-                name: info.name,
-                caliFactor: info.caliFactor
-              });
-              console.log('[DeviceSettings] Device info reloaded');
-            } catch (error) {
-              console.error('[DeviceSettings] Failed to reload device info:', error);
-            }
-          }, 1000);
-        } else {
-          setConfigStatus(ConfigStatus.FAILED);
-          setConfigMessage(response.message || 'Configuration update failed');
-        }
-      }
-      
-      if (response.type === 'wifi_update') {
-        // Clear timeout when response received
-        if (wifiTimeoutRef.current) {
-          clearTimeout(wifiTimeoutRef.current);
-          wifiTimeoutRef.current = null;
-        }
-        
-        if (response.success) {
-          setWifiStatus(ConfigStatus.SUCCESS);
-          setWifiMessage(`Connected to ${response.ssid}`);
-          setCurrentSsid(response.ssid);
-          setIsConnected(true);
-        } else {
-          setWifiStatus(ConfigStatus.FAILED);
-          setWifiMessage(response.message || 'WiFi connection failed');
-        }
-      }
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  // Handle save general settings
-  const handleSaveConfig = () => {
-    setConfigStatus(ConfigStatus.SENDING);
-    setConfigMessage('Sending configuration to device...');
-    
-    const success = sendConfigUpdate({
-      name: deviceName,
-      caliFactor: caliFactor,
-      offset: offset
-    });
-
-    if (!success) {
-      setConfigStatus(ConfigStatus.FAILED);
-      setConfigMessage('Failed to send command. MQTT not connected.');
+    } catch (err) {
+      console.error('Failed to load device info:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Handle save network settings
-  const handleSaveWifi = () => {
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await adminService.listDevices();
+        setDevices(list || []);
+        let def = list?.[0]?.deviceId || '';
+        try {
+          const info = await deviceService.getInfo();
+          if (info?.deviceId && list?.some((d) => d.deviceId === info.deviceId)) def = info.deviceId;
+        } catch { /* không có default → giữ cân đầu */ }
+        if (def) setSelectedId(def);
+        else setLoading(false);
+      } catch (err) {
+        console.warn('[DeviceSettings] listDevices failed, fallback /device:', err.message);
+        try {
+          const info = await deviceService.getInfo();
+          if (info?.deviceId) {
+            setDevices([{ deviceId: info.deviceId, name: info.name }]);
+            setSelectedId(info.deviceId);
+          } else setLoading(false);
+        } catch { setLoading(false); }
+      }
+    })();
+    return () => {
+      if (refetchTimeoutRef.current) clearTimeout(refetchTimeoutRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    setLoading(true);
+    loadDeviceInfo(selectedId);
+  }, [selectedId]);
+
+  const handleSaveConfig = async () => {
+    setConfigStatus(ConfigStatus.SENDING);
+    setConfigMessage(t('dev.msg.sendingConfig'));
+    try {
+      const resp = await adminService.updateConfig(selectedId, {
+        name: deviceName,
+        caliFactor: parseFloat(caliFactor),
+        offset: parseInt(offset),
+      });
+      setConfigStatus(ConfigStatus.SUCCESS);
+      setConfigMessage(resp.message || t('dev.msg.configSent'));
+
+      if (refetchTimeoutRef.current) clearTimeout(refetchTimeoutRef.current);
+      refetchTimeoutRef.current = setTimeout(() => loadDeviceInfo(selectedId), REFETCH_AFTER_SUBMIT_MS);
+    } catch (err) {
+      setConfigStatus(ConfigStatus.FAILED);
+      const msg = err?.response?.data?.message || err.message || t('dev.msg.unknownError');
+      setConfigMessage(msg);
+    }
+  };
+
+  const handleSaveWifi = async () => {
     if (!ssid || !password) {
       setWifiStatus(ConfigStatus.FAILED);
-      setWifiMessage('Please enter both SSID and password');
+      setWifiMessage(t('dev.msg.needWifi'));
       return;
     }
-
-    // Clear any existing timeout
-    if (wifiTimeoutRef.current) {
-      clearTimeout(wifiTimeoutRef.current);
-    }
-
     setWifiStatus(ConfigStatus.SENDING);
-    setWifiMessage('Connecting to WiFi...');
-    
-    const success = sendWifiUpdate({
-      ssid: ssid,
-      password: password
-    });
+    setWifiMessage(t('dev.msg.sendingWifi'));
+    try {
+      const resp = await adminService.updateWifi(selectedId, { ssid, password });
+      setWifiStatus(ConfigStatus.SUCCESS);
+      setWifiMessage(resp.message || t('dev.msg.wifiSent'));
+      setCurrentSsid(ssid);
+      setIsConnected(true);
 
-    if (!success) {
+      if (refetchTimeoutRef.current) clearTimeout(refetchTimeoutRef.current);
+      refetchTimeoutRef.current = setTimeout(() => loadDeviceInfo(selectedId), 20000);
+    } catch (err) {
       setWifiStatus(ConfigStatus.FAILED);
-      setWifiMessage('Failed to send command. MQTT not connected.');
-      return;
+      const msg = err?.response?.data?.message || err.message || t('dev.msg.unknownError');
+      setWifiMessage(msg);
     }
+  };
 
-    // Set timeout: if no response in 10 seconds, assume failed
-    wifiTimeoutRef.current = setTimeout(() => {
-      setWifiStatus(ConfigStatus.FAILED);
-      setWifiMessage('Connection timeout. No response from device.');
-    }, 10000);
+  const renderConfigSyncBadge = () => {
+    if (deviceInfo.configPendingSince) {
+      return <span className="ml-2 text-xs text-yellow-600">{t('dev.pendingSync')}</span>;
+    }
+    if (deviceInfo.configSyncedAt) {
+      return <span className="ml-2 text-xs text-green-600">{t('dev.synced')}</span>;
+    }
+    return null;
+  };
+
+  const renderWifiSyncBadge = () => {
+    if (deviceInfo.wifiSyncFailed) {
+      return <span className="ml-2 text-xs text-red-600">{t('dev.syncFailed')}</span>;
+    }
+    if (deviceInfo.wifiPendingSince) {
+      return <span className="ml-2 text-xs text-yellow-600">{t('dev.testingWifi')}</span>;
+    }
+    if (deviceInfo.wifiSyncedAt) {
+      return <span className="ml-2 text-xs text-green-600">{t('dev.synced')}</span>;
+    }
+    return null;
   };
 
   return (
     <div className="w-full max-w-4xl mx-auto animate-in fade-in duration-500">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Device Settings</h1>
-      <p className="text-gray-500 text-sm mb-8">Manage hardware configuration for ESP32 Smart Scale.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('dev.title')}</h1>
+        {devices.length > 0 && (
+          <select
+            value={selectedId}
+            onChange={(e) => setSelectedId(e.target.value)}
+            className="text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#0e1214] text-gray-900 dark:text-white px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {devices.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>{d.name || d.deviceId} ({d.deviceId})</option>
+            ))}
+          </select>
+        )}
+      </div>
+      <p className="text-gray-500 text-sm mb-8">{t('dev.subtitle')}</p>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="text-gray-500">Loading device information...</div>
+          <span className="loading loading-spinner loading-lg text-primary" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <SettingsSidebar 
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <SettingsSidebar
             SETTINGS_TABS={SETTINGS_TABS}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             deviceInfo={deviceInfo}
-            MOCK_DEVICE_INFO={MOCK_DEVICE_INFO}
+            MOCK_DEVICE_INFO={{ model: 'ESP32-WROOM-32' }}
           />
 
-          <div className="md:col-span-3">
+          <div className="lg:col-span-3 space-y-4">
             {activeTab === 'general' && (
-              <GeneralTab 
-                deviceName={deviceName}
-                setDeviceName={setDeviceName}
-                caliFactor={caliFactor}
-                setCaliFactor={setCaliFactor}
-                offset={offset}
-                setOffset={setOffset}
-                configStatus={configStatus}
-                configMessage={configMessage}
-                onSave={handleSaveConfig}
-              />
+              <>
+                <div className="text-sm text-gray-500">
+                  {t('dev.syncState')} {renderConfigSyncBadge() || <span className="text-xs text-gray-400">—</span>}
+                </div>
+                <GeneralTab
+                  deviceName={deviceName}
+                  setDeviceName={setDeviceName}
+                  caliFactor={caliFactor}
+                  setCaliFactor={setCaliFactor}
+                  offset={offset}
+                  setOffset={setOffset}
+                  configStatus={configStatus}
+                  configMessage={configMessage}
+                  onSave={handleSaveConfig}
+                />
+              </>
             )}
 
             {activeTab === 'wifi' && (
-              <NetworkTab 
-                ssid={ssid}
-                setSsid={setSsid}
-                password={password}
-                setPassword={setPassword}
-                wifiStatus={wifiStatus}
-                wifiMessage={wifiMessage}
-                currentSsid={currentSsid}
-                isConnected={isConnected}
-                onSave={handleSaveWifi}
+              <>
+                <div className="text-sm text-gray-500">
+                  {t('dev.syncState')} {renderWifiSyncBadge() || <span className="text-xs text-gray-400">—</span>}
+                </div>
+                <NetworkTab
+                  ssid={ssid}
+                  setSsid={setSsid}
+                  password={password}
+                  setPassword={setPassword}
+                  wifiStatus={wifiStatus}
+                  wifiMessage={wifiMessage}
+                  currentSsid={currentSsid}
+                  isConnected={isConnected}
+                  onSave={handleSaveWifi}
+                />
+              </>
+            )}
+
+            {activeTab === 'qr' && (
+              <QrCard
+                deviceId={deviceInfo.deviceId}
+                claimSecret={deviceInfo.claimSecret}
+                claimRotatedAt={deviceInfo.claimRotatedAt}
+                onRotated={() => loadDeviceInfo(selectedId)}
               />
             )}
           </div>

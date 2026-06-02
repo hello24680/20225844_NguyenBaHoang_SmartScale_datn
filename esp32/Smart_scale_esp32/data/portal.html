@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cấu hình WiFi — Smart Scale</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="card">
+    <h1>Cấu hình WiFi</h1>
+    <p class="did">Device ID: <code id="did">...</code></p>
+    <form id="f">
+      <label>SSID</label>
+      <input id="ssid" name="ssid" required maxlength="32" autocomplete="off" />
+      <button type="button" id="scan">Quét WiFi xung quanh</button>
+      <select id="list" style="display:none"></select>
+      <label>Mật khẩu</label>
+      <input id="pass" name="pass" type="password" required minlength="8" maxlength="63" />
+      <button type="submit" class="primary">Lưu + Khởi động lại</button>
+    </form>
+    <p id="msg"></p>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
