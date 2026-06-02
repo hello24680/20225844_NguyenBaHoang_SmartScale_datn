@@ -66,19 +66,19 @@ void oled_render() {
   if (!initialized) return;
 
   uint32_t now = millis();
-  uint32_t interval = refresh_interval_ms(current_page);
 
+  // Auto-transition: WELCOME -> IDLE sau 15s. PHẢI kiểm TRƯỚC guard refresh bên dưới.
+  // WELCOME là trang tĩnh (interval=0) -> sau lần render đầu dirty=false, guard
+  // "!dirty && !time_due -> return" sẽ chặn; nếu đặt check SAU guard thì không bao giờ
+  // chạy tới -> kẹt mãi ở WELCOME (bug 01/06). oled_set_page() tự set dirty -> render IDLE ngay.
+  // (COMPLETE -> IDLE do main.cpp tự quản theo bước-xuống, KHÔNG auto ở đây.)
+  if (current_page == OLED_WELCOME && (now - page_enter_ts) >= 15000) {
+    oled_set_page(OLED_IDLE);
+  }
+
+  uint32_t interval = refresh_interval_ms(current_page);
   bool time_due = (interval > 0) && (now - last_render_ts >= interval);
   if (!dirty && !time_due) return;
-
-  uint32_t elapsed = now - page_enter_ts;
-
-  // Auto-transition: WELCOME -> IDLE sau 3s.
-  // (COMPLETE -> IDLE do main.cpp tự quản theo bước-xuống, KHÔNG auto 3s ở đây)
-  if (current_page == OLED_WELCOME && elapsed >= 3000) {
-    oled_set_page(OLED_IDLE);
-    return;
-  }
 
   // Render timing probe — warn if slow (verified <30ms in normal cases)
   uint32_t render_start = micros();

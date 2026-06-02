@@ -61,6 +61,8 @@ void device_update_config(const String& name, float caliFactor, long offset) {
     scale_apply_calibration(caliFactor);
   }
   globalConfig.offset = offset;
+  // Apply runtime: dịch zero theo offset mới ngay (không cần reboot)
+  scale_apply_offset(offset);
 
   Serial.println("[Device] Config updated:");
   Serial.print("  Name: "); Serial.println(globalConfig.name);

@@ -10,6 +10,11 @@
 static HX711 scale;
 static bool initialized = false;
 
+// Offset "trim" tu config: cong THEM len tren zero cua tare (ton tai qua moi lan tare).
+// HX711 offset thuc = base_tare + s_offset_trim. (Don vi: raw ADC.)
+static long s_offset_trim = 0;   // gia tri offset tu Device Settings
+static long s_tare_base   = 0;   // raw zero lan tare gan nhat
+
 /**
  * Initialize the scale sensor
  */
@@ -69,9 +74,11 @@ void scale_tare() {
   }
 
   Serial.println("[Scale] Taring scale...");
-  scale.tare(10); // Average 10 readings for tare
+  // Tare thu cong = doc raw zero roi cong trim offset (giu trim qua moi lan re-zero)
+  s_tare_base = scale.read_average(10);
+  scale.set_offset(s_tare_base + s_offset_trim);
   delay(500);
-  Serial.println("[Scale] Tare complete (zero set)\n");
+  Serial.printf("[Scale] Tare complete (base=%ld + trim=%ld)\n", s_tare_base, s_offset_trim);
 }
 
 /**
@@ -103,8 +110,16 @@ float scale_get_weight() {
 }
 
 float scale_get_weight_n(uint8_t samples) {
-  if (!initialized || !scale.is_ready()) return 0.0f;
+  if (!initialized) return 0.0f;
   if (samples < 1) samples = 1;
+  // KHONG dung "!is_ready() -> return 0" truc tiep: sau khi vua doc 1 mau live,
+  // DOUT chua ready lai ngay (~100ms) -> chot se tra 0.0 sai (bug 01/06).
+  // Doi toi 1s cho HX711 san sang roi moi doc; that su mat ket noi -> tra 0.
+  uint32_t t0 = millis();
+  while (!scale.is_ready()) {
+    if (millis() - t0 > 1000) return 0.0f;
+    delay(1);
+  }
   return scale.get_units(samples);   // get_units đã trừ offset (tare)
 }
 
@@ -130,4 +145,16 @@ void scale_apply_calibration(float factor) {
   scale.set_scale(factor);
   Serial.print("[Scale] Calibration factor applied: ");
   Serial.println(factor);
+}
+
+/**
+ * Apply offset trim từ config (Device Settings) — cộng lên trên zero của tare.
+ * Dịch offset hiện tại theo phần chênh trim, không cần tare lại.
+ */
+void scale_apply_offset(long offset) {
+  s_offset_trim = offset;
+  if (!initialized) return;
+  scale.set_offset(s_tare_base + s_offset_trim);
+  Serial.print("[Scale] Offset trim applied: ");
+  Serial.println(offset);
 }

@@ -39,7 +39,7 @@
 
 // ===== WIFI FALLBACK CONFIGURATION =====
 // Used when WiFi config fails or as backup
-#define DEFAULT_WIFI_SSID       "Hoang"      // Replace with your WiFi SSID
+#define DEFAULT_WIFI_SSID       "HoangLap"   // Replace with your WiFi SSID
 #define DEFAULT_WIFI_PASSWORD   "19042004"  // Replace with your WiFi password
 
 // ===== MQTT BROKER CONFIGURATION =====

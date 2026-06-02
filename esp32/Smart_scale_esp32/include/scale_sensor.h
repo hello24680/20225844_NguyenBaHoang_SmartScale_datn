@@ -34,4 +34,7 @@ bool scale_is_ready_check();
 // Apply new calibration factor at runtime (gọi khi MQTT update_config caliFactor)
 void scale_apply_calibration(float factor);
 
+// Apply offset trim (raw ADC) — cộng lên trên zero của tare; gọi khi update_config / boot
+void scale_apply_offset(long offset);
+
 #endif // SCALE_SENSOR_H

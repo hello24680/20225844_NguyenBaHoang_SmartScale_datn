@@ -25,7 +25,7 @@
 
 // Set to 0 to disable WiFi / MQTT / web server (hardware bring-up mode)
 // Set to 1 for full system (network + cloud + web UI)
-#define ENABLE_NETWORK 1
+#define ENABLE_NETWORK 1   // 01/06: brownout truoc day do nguon USB yeu -> dung pin du phong/nguon khoe la het. Bat lai mang.
 
 #if ENABLE_NETWORK
   #include "wifi_config.h"
@@ -122,6 +122,13 @@ void setup() {
     oled_set_page(OLED_ERROR);
     // Stay in error loop but keep rendering OLED
     while (1) { oled_render(); delay(100); }
+  }
+
+  // Ap cali + offset da luu (NVS) len cam bien sau khi init (giu qua reboot)
+  {
+    DeviceConfig cfg = device_get_config();
+    scale_apply_calibration(cfg.caliFactor);
+    scale_apply_offset(cfg.offset);
   }
 
 #if ENABLE_NETWORK
