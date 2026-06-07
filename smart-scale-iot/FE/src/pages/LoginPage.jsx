@@ -45,16 +45,16 @@ export const LoginPage = () => {
         <div className="order-2 flex flex-col justify-center gap-6 px-6 py-10 sm:px-10 lg:order-1 lg:px-14">
           <div className="flex items-center gap-3">
             <SmartScaleMark className="text-primary" size={44} />
-            <span className="text-3xl font-semibold text-white [text-shadow:0_1px_12px_rgba(0,0,0,.5)]">
+            <span className="text-3xl font-semibold text-slate-800 dark:text-white dark:[text-shadow:0_1px_12px_rgba(0,0,0,.5)]">
               Smart<span className="text-primary">Scale</span>
             </span>
           </div>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/60">{t('board.tagline')}</p>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-white/60">{t('board.tagline')}</p>
           <LiveBoard variant="login" />
           <button
             type="button"
             onClick={goTvBoard}
-            className="inline-flex items-center gap-2 self-start text-sm text-white/70 transition-colors hover:text-white"
+            className="inline-flex items-center gap-2 self-start text-sm text-slate-500 transition-colors hover:text-slate-800 dark:text-white/70 dark:hover:text-white"
           >
             <Icon name="computer" size={16} /> {t('board.fullscreen')}
           </button>

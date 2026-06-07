@@ -44,16 +44,16 @@ export const BoardPage = () => {
   return (
     <AuthBackdrop>
       <div className="flex h-dvh flex-col overflow-hidden">
-        <header className="flex items-center gap-3 px-6 pt-5 text-white sm:px-10">
+        <header className="flex items-center gap-3 px-6 pt-5 sm:px-10">
           <SmartScaleMark size={40} className="text-primary" />
-          <span className="text-2xl font-semibold [text-shadow:0_1px_12px_rgba(0,0,0,.5)]">
+          <span className="text-2xl font-semibold text-slate-800 dark:text-white dark:[text-shadow:0_1px_12px_rgba(0,0,0,.5)]">
             Smart<span className="text-primary">Scale</span>
           </span>
-          <span className="ml-3 hidden text-lg text-white/60 sm:inline">— {t('board.recent')}</span>
+          <span className="ml-3 hidden text-lg text-slate-500 dark:text-white/60 sm:inline">— {t('board.recent')}</span>
           <button
             type="button"
             onClick={exitTv}
-            className={`ml-auto inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-sm text-white/80 backdrop-blur transition-opacity duration-300 hover:bg-white/20 ${showExit ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+            className={`ml-auto inline-flex items-center gap-1.5 rounded-lg bg-slate-900/5 px-3 py-1.5 text-sm text-slate-700 backdrop-blur transition-opacity duration-300 hover:bg-slate-900/10 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/20 ${showExit ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
           >
             <Icon name="arrow_left" size={16} /> {t('board.exitFullscreen')}
           </button>
