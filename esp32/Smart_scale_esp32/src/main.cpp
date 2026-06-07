@@ -62,9 +62,12 @@ static uint32_t stepoff_since = 0;       // moc weight ve gan-0 (debounce reset)
 static uint32_t idle_drift_since = 0;    // moc idle drift (auto-zero)
 bool g_ask_stepoff = false;              // -> OledContext.ask_stepoff
 
-// HX711 fault counter (incremented when not_ready, only checked in IDLE)
+// HX711 fault detection (only checked in IDLE). is_ready() chop false thoang
+// qua la binh thuong (giua cac mau / nhieu) — phai xac nhan mat HAN nhieu giay
+// moi coi la loi, tranh man ERROR nhay len roi tu het (bao dong gia).
 static uint8_t hx711_fault_count = 0;
 static uint32_t last_fault_check = 0;
+static const uint8_t HX711_FAULT_LIMIT = 12;  // ~12s confirmed-down moi bao loi
 
 // Device ID thuc tu device_config (MAC-based) — set 1 lan trong setup()
 static String g_device_id;
@@ -436,7 +439,19 @@ void handle_bt3_nav() {
   }
 }
 
-// HX711 fault detection — chi check khi dang IDLE (tranh false positive khi WEIGHING busy)
+// Xac nhan HX711 that su mat: poll is_ready() nhieu lan trong ~300ms.
+// Cam bien con song se "ready" trong 1-2 chu ky (~100ms); chi tra ve true
+// khi false suot ca cua so retry -> loc cac blip giua cac mau / nhieu.
+static bool hx711_confirmed_down() {
+  for (int i = 0; i < 6; i++) {
+    if (scale_is_ready_check()) return false;  // con doc duoc -> khong phai loi
+    delay(50);
+  }
+  return true;  // 6 lan / ~300ms deu khong ready
+}
+
+// HX711 fault detection — chi check khi dang IDLE (tranh false positive khi WEIGHING busy).
+// Moi giay xac nhan 1 lan; can HX711_FAULT_LIMIT giay lien tiep mat han moi bao ERROR.
 void check_hx711_fault() {
   if (current_state != W_IDLE) return;
 
@@ -444,18 +459,18 @@ void check_hx711_fault() {
   if (now - last_fault_check < 1000) return;
   last_fault_check = now;
 
-  if (!scale_is_ready_check()) {
-    hx711_fault_count++;
-    if (hx711_fault_count >= 3 && oled_current_page() != OLED_ERROR) {
+  if (hx711_confirmed_down()) {
+    if (hx711_fault_count < 0xFF) hx711_fault_count++;
+    if (hx711_fault_count >= HX711_FAULT_LIMIT && oled_current_page() != OLED_ERROR) {
       OledContext err = {};
       err.error_code = "E01_HX711";
       err.device_id = g_device_id.c_str();
       oled_update_context(err);
       oled_set_page(OLED_ERROR);
-      Serial.println("[Scale] HX711 fault detected -> ERROR page");
+      Serial.println("[Scale] HX711 fault confirmed -> ERROR page");
     }
   } else {
-    if (hx711_fault_count >= 3 && oled_current_page() == OLED_ERROR) {
+    if (oled_current_page() == OLED_ERROR) {
       Serial.println("[Scale] HX711 recovered -> IDLE");
       oled_set_page(OLED_IDLE);
     }
