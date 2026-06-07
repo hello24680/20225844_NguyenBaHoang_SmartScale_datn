@@ -44,11 +44,11 @@ export function LiveBoard({ variant = 'login' }) {
         <ul>
           {shown.map((r, i) => (
             <li
-              key={`${r.timestamp}-${r.seq}`}
+              key={r.id}
               className={`relative grid grid-cols-[3rem_1fr_auto] gap-3 items-center px-5 border-b border-white/5 last:border-0 ${isTv ? 'h-16' : 'h-11'}`}
             >
               {i === 0 && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-primary" />}
-              <span className={`font-mono text-white/55 ${isTv ? 'text-lg' : 'text-[13px]'}`}>#{r.seq}</span>
+              <span className={`font-mono text-white/55 ${isTv ? 'text-lg' : 'text-[13px]'}`}>#{r.id}</span>
               <span className="flex flex-col items-center font-mono leading-tight">
                 <span className={`text-white/40 ${isTv ? 'text-xs' : 'text-[10px]'}`}>{fmtDate(r.timestamp)}</span>
                 <span className={`text-white/75 ${isTv ? 'text-base' : 'text-[13px]'}`}>{fmtTime(r.timestamp)}</span>
