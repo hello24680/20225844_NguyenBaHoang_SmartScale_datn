@@ -67,7 +67,7 @@ bool g_ask_stepoff = false;              // -> OledContext.ask_stepoff
 // moi coi la loi, tranh man ERROR nhay len roi tu het (bao dong gia).
 static uint8_t hx711_fault_count = 0;
 static uint32_t last_fault_check = 0;
-static const uint8_t HX711_FAULT_LIMIT = 12;  // ~12s confirmed-down moi bao loi
+static const uint8_t HX711_FAULT_LIMIT = 15;  // ~15s confirmed-down moi bao loi
 
 // Device ID thuc tu device_config (MAC-based) — set 1 lan trong setup()
 static String g_device_id;
