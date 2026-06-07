@@ -3,6 +3,7 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { Sidebar } from './components/Sidebar';
 import { Icon } from './components/Icon';
+import { SmartScaleMark } from './components/SmartScaleLogo';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { PreferencesProvider } from './contexts/PreferencesContext';
@@ -99,7 +100,10 @@ function AppContent() {
           <label htmlFor="main-drawer" className="btn btn-square btn-ghost" aria-label="Open menu">
             <Icon name="menu" />
           </label>
-          <h1 className="text-base font-semibold text-gray-900 dark:text-white">Smart Scale</h1>
+          <div className="flex items-center gap-2">
+            <SmartScaleMark className="text-primary" size={22} />
+            <h1 className="text-base font-semibold text-gray-900 dark:text-white">Smart Scale</h1>
+          </div>
           <div className="w-10" aria-hidden="true"></div>
         </header>
 

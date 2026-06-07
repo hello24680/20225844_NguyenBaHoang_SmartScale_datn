@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { usePreferences } from '../hooks/usePreferences';
 import { claimService } from '../services/claimService';
 import { Icon } from '../components/Icon';
+import { SmartScaleMark } from '../components/SmartScaleLogo';
 import { convertWeightUnit, formatWeight } from '../utils/weightHandlers';
 import CountdownTimer from '../components/common/CountdownTimer';
 
@@ -279,7 +280,7 @@ function ClaimShell({ children }) {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0e1214] p-4">
       <div className="w-full max-w-md bg-white dark:bg-[#111618] rounded-xl shadow-xl border border-gray-200 dark:border-gray-800 p-6 sm:p-8 text-center">
         <div className="flex items-center justify-center gap-2 mb-6">
-          <div className="bg-primary/10 p-2 rounded-lg"><Icon name="scale" className="text-primary" size={22} /></div>
+          <div className="bg-primary/10 p-2 rounded-lg"><SmartScaleMark className="text-primary" size={22} /></div>
           <span className="text-lg font-bold text-gray-900 dark:text-white">Smart Scale</span>
         </div>
         {children}
