@@ -215,7 +215,7 @@ bool mqtt_connect() {
   // PubSubClient.connect(clientId, user, pass, willTopic, willQoS, willRetain, willMessage)
   if (mqttClient.connect(
         clientId.c_str(),
-        nullptr, nullptr,
+        MQTT_USERNAME, MQTT_PASSWORD,
         topicData.c_str(), 1, false,
         lwt.c_str()
       )) {
