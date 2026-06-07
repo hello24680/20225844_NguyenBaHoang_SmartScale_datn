@@ -13,6 +13,7 @@ import { weightService } from './services/weightService';
 import { deviceService } from './services/deviceService';
 
 const POLL_INTERVAL_MS = 60000; // 1 phút (nút "Làm mới" để cập nhật ngay khi cần)
+const CHROMELESS_PATHS = ['/board']; // trang full màn hình (TV), không Sidebar dù đã đăng nhập
 
 function AppContent() {
   const { user, loading: authLoading } = useAuth();
@@ -83,8 +84,8 @@ function AppContent() {
     onDataChange: loadData,
   };
 
-  // Chưa login: route system tự render LoginPage/RegisterPage (public)
-  if (!user) {
+  // Chưa login HOẶC trang chromeless (/board cho TV) → render bare, KHÔNG Sidebar
+  if (!user || CHROMELESS_PATHS.includes(location.pathname)) {
     return <AppRoutes {...routesProps} />;
   }
 

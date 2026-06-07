@@ -10,6 +10,7 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { ClaimPage } from '../pages/ClaimPage';
+import { BoardPage } from '../pages/BoardPage';
 import { PrivateRoute } from '../components/PrivateRoute';
 
 export const AppRoutes = ({
@@ -30,6 +31,7 @@ export const AppRoutes = ({
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password"  element={<ResetPasswordPage />} />
       <Route path="/claim/:deviceId" element={<ClaimPage />} />
+      <Route path="/board" element={<BoardPage />} />
 
       {/* Protected */}
       <Route path="/" element={

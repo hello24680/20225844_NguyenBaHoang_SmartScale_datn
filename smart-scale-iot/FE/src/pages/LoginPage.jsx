@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { SmartScaleMark } from '../components/SmartScaleLogo';
+import { AuthBackdrop } from '../components/board/AuthBackdrop';
+import { LiveBoard } from '../components/board/LiveBoard';
 import { useAuth } from '../hooks/useAuth';
 import { usePreferences } from '../hooks/usePreferences';
 
@@ -30,71 +32,100 @@ export const LoginPage = () => {
     }
   };
 
+  // Toggle sang "màn hình TV": thử bật fullscreen (browser cho phép vì do người bấm) rồi sang /board
+  const goTvBoard = async () => {
+    try { await document.documentElement.requestFullscreen?.(); } catch { /* trình duyệt từ chối — vẫn điều hướng */ }
+    navigate('/board');
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0e1214] p-4">
-      <div className="card w-full max-w-md bg-white dark:bg-[#111618] shadow-xl border border-gray-200 dark:border-gray-800">
-        <div className="card-body">
-          {/* Logo + tên app */}
-          <div className="flex items-center gap-3 mb-4">
-            <div className="bg-primary/10 p-3 rounded-lg">
-              <SmartScaleMark className="text-primary" size={34} />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('auth.appName')}</h1>
-              <p className="text-sm text-gray-500 dark:text-[#9cb0ba]">{t('auth.loginSubtitle')}</p>
+    <AuthBackdrop>
+      <div className="grid min-h-dvh lg:grid-cols-2">
+        {/* TRÁI: brand + bảng live (mobile xuống dưới) */}
+        <div className="order-2 flex flex-col justify-center gap-6 px-6 py-10 sm:px-10 lg:order-1 lg:px-14">
+          <div className="flex items-center gap-3">
+            <SmartScaleMark className="text-primary" size={44} />
+            <span className="text-3xl font-semibold text-white [text-shadow:0_1px_12px_rgba(0,0,0,.5)]">
+              Smart<span className="text-primary">Scale</span>
+            </span>
+          </div>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/60">{t('board.tagline')}</p>
+          <LiveBoard variant="login" />
+          <button
+            type="button"
+            onClick={goTvBoard}
+            className="inline-flex items-center gap-2 self-start text-sm text-white/70 transition-colors hover:text-white"
+          >
+            <Icon name="computer" size={16} /> {t('board.fullscreen')}
+          </button>
+        </div>
+
+        {/* PHẢI: form đăng nhập (mobile lên trên) */}
+        <div className="order-1 flex items-center justify-center px-6 py-10 sm:px-10 lg:order-2">
+          <div className="card w-full max-w-md border border-gray-200 bg-white shadow-2xl dark:border-gray-800 dark:bg-[#111618]">
+            <div className="card-body">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="bg-primary/10 p-3 rounded-lg">
+                  <SmartScaleMark className="text-primary" size={34} />
+                </div>
+                <div>
+                  <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('auth.appName')}</h1>
+                  <p className="text-sm text-gray-500 dark:text-[#9cb0ba]">{t('auth.loginSubtitle')}</p>
+                </div>
+              </div>
+
+              {error && <div className="alert alert-error text-sm py-2 mb-2">{error}</div>}
+
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                <label className="form-control w-full">
+                  <div className="label py-1">
+                    <span className="label-text text-gray-700 dark:text-gray-300">{t('auth.email')}</span>
+                  </div>
+                  <div className="relative">
+                    <Icon name="mail" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
+                      className="input input-bordered w-full pl-10 focus:outline-primary" placeholder="email@hust.edu.vn" />
+                  </div>
+                </label>
+
+                <label className="form-control w-full">
+                  <div className="label py-1 flex justify-between">
+                    <span className="label-text text-gray-700 dark:text-gray-300">{t('auth.password')}</span>
+                    <Link to="/forgot-password" className="label-text-alt text-primary hover:underline">{t('auth.forgot')}</Link>
+                  </div>
+                  <div className="relative">
+                    <Icon name="lock" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <input type={showPwd ? 'text' : 'password'} required minLength={6} value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      className="input input-bordered w-full pl-10 pr-10 focus:outline-primary" placeholder="••••••" />
+                    <button type="button" onClick={() => setShowPwd(v => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                      aria-label={showPwd ? t('auth.hidePwd') : t('auth.showPwd')}>
+                      <Icon name={showPwd ? 'eye_off' : 'eye'} size={18} />
+                    </button>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer select-none mt-1">
+                  <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
+                    className="checkbox checkbox-sm checkbox-primary" />
+                  <span className="text-sm text-gray-600 dark:text-gray-300">{t('auth.rememberMe')}</span>
+                </label>
+
+                <button type="submit" disabled={loading}
+                  className="btn bg-primary hover:bg-primary/90 text-white border-none mt-3">
+                  {loading ? <Icon name="loader" className="animate-spin" /> : t('auth.login')}
+                </button>
+              </form>
+
+              <p className="text-sm text-center text-gray-500 dark:text-[#9cb0ba] mt-4">
+                {t('auth.noAccount')}{' '}
+                <Link to="/register" className="text-primary hover:underline font-medium">{t('auth.register')}</Link>
+              </p>
             </div>
           </div>
-
-          {error && <div className="alert alert-error text-sm py-2 mb-2">{error}</div>}
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-            <label className="form-control w-full">
-              <div className="label py-1">
-                <span className="label-text text-gray-700 dark:text-gray-300">{t('auth.email')}</span>
-              </div>
-              <div className="relative">
-                <Icon name="mail" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                  className="input input-bordered w-full pl-10 focus:outline-primary" placeholder="email@hust.edu.vn" />
-              </div>
-            </label>
-
-            <label className="form-control w-full">
-              <div className="label py-1 flex justify-between">
-                <span className="label-text text-gray-700 dark:text-gray-300">{t('auth.password')}</span>
-                <Link to="/forgot-password" className="label-text-alt text-primary hover:underline">{t('auth.forgot')}</Link>
-              </div>
-              <div className="relative">
-                <Icon name="lock" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                <input type={showPwd ? 'text' : 'password'} required minLength={6} value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="input input-bordered w-full pl-10 pr-10 focus:outline-primary" placeholder="••••••" />
-                <button type="button" onClick={() => setShowPwd(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                  aria-label={showPwd ? t('auth.hidePwd') : t('auth.showPwd')}>
-                  <Icon name={showPwd ? 'eye_off' : 'eye'} size={18} />
-                </button>
-              </div>
-            </label>
-
-            <label className="flex items-center gap-2 cursor-pointer select-none mt-1">
-              <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
-                className="checkbox checkbox-sm checkbox-primary" />
-              <span className="text-sm text-gray-600 dark:text-gray-300">{t('auth.rememberMe')}</span>
-            </label>
-
-            <button type="submit" disabled={loading}
-              className="btn bg-primary hover:bg-primary/90 text-white border-none mt-3">
-              {loading ? <Icon name="loader" className="animate-spin" /> : t('auth.login')}
-            </button>
-          </form>
-
-          <p className="text-sm text-center text-gray-500 dark:text-[#9cb0ba] mt-4">
-            {t('auth.noAccount')}{' '}
-            <Link to="/register" className="text-primary hover:underline font-medium">{t('auth.register')}</Link>
-          </p>
         </div>
       </div>
-    </div>
+    </AuthBackdrop>
   );
 };

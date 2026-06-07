@@ -1,0 +1,66 @@
+import { useLiveBoard } from '../../hooks/useLiveBoard';
+import { usePreferences } from '../../hooks/usePreferences';
+
+// Hiển thị theo giờ VN (timestamp lưu UTC)
+const fmtTime = (ts) =>
+  new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts));
+const fmtDate = (ts) =>
+  new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' }).format(new Date(ts));
+
+/**
+ * Bảng dữ liệu cân trực tiếp (công khai). Tự poll qua useLiveBoard ⇒ chỉ component này re-render.
+ * variant: 'login' (gọn, ~7 dòng) | 'tv' (phóng to cho TV, ~15 dòng).
+ */
+export function LiveBoard({ variant = 'login' }) {
+  const { t } = usePreferences();
+  const isTv = variant === 'tv';
+  const { rows, status } = useLiveBoard();
+  const shown = rows.slice(0, isTv ? 15 : 7);
+
+  return (
+    <div className="w-full rounded-xl border border-white/15 bg-[#0a2540]/50 backdrop-blur-md overflow-hidden shadow-2xl">
+      {/* Header */}
+      <div className="flex items-center gap-2 px-5 py-3 border-b border-white/10">
+        <h2 className={`font-semibold text-white ${isTv ? 'text-2xl' : 'text-[15px]'}`}>{t('board.liveTitle')}</h2>
+        <span className={`ml-auto inline-flex items-center gap-2 font-mono tracking-widest text-emerald-300 ${isTv ? 'text-sm' : 'text-[10.5px]'}`}>
+          <span className={`rounded-full ${isTv ? 'h-2.5 w-2.5' : 'h-2 w-2'} ${
+            status === 'live' ? 'bg-emerald-400 animate-pulse' : status === 'error' ? 'bg-gray-400' : 'bg-amber-400'
+          }`} />
+          {status === 'error' ? t('board.offline') : t('board.live')}
+        </span>
+      </div>
+
+      {/* Hàng tiêu đề */}
+      <div className={`grid grid-cols-[3rem_1fr_auto] gap-3 px-5 py-2 font-mono uppercase tracking-wider text-white/40 border-b border-white/5 ${isTv ? 'text-xs' : 'text-[10px]'}`}>
+        <div>{t('board.stt')}</div>
+        <div className="text-center">{t('board.time')}</div>
+        <div className="text-right">{t('board.weight')}</div>
+      </div>
+
+      {/* Body */}
+      {shown.length === 0 ? (
+        <div className={`px-5 text-center text-white/50 ${isTv ? 'py-16 text-lg' : 'py-10 text-sm'}`}>{t('board.empty')}</div>
+      ) : (
+        <ul>
+          {shown.map((r, i) => (
+            <li
+              key={`${r.timestamp}-${r.seq}`}
+              className={`relative grid grid-cols-[3rem_1fr_auto] gap-3 items-center px-5 border-b border-white/5 last:border-0 ${isTv ? 'h-16' : 'h-11'}`}
+            >
+              {i === 0 && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-primary" />}
+              <span className={`font-mono text-white/55 ${isTv ? 'text-lg' : 'text-[13px]'}`}>#{r.seq}</span>
+              <span className="flex flex-col items-center font-mono leading-tight">
+                <span className={`text-white/40 ${isTv ? 'text-xs' : 'text-[10px]'}`}>{fmtDate(r.timestamp)}</span>
+                <span className={`text-white/75 ${isTv ? 'text-base' : 'text-[13px]'}`}>{fmtTime(r.timestamp)}</span>
+              </span>
+              <span className={`text-right font-mono font-bold ${i === 0 ? 'text-primary' : 'text-white'} ${isTv ? 'text-3xl' : 'text-lg'}`}>
+                {Number(r.weight).toFixed(2)}
+                <span className={`ml-1 font-normal text-white/50 ${isTv ? 'text-base' : 'text-xs'}`}>kg</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
