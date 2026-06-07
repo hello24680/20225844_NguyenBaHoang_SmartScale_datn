@@ -15,7 +15,7 @@ export function LiveBoard({ variant = 'login' }) {
   const { t } = usePreferences();
   const isTv = variant === 'tv';
   const { rows, status } = useLiveBoard();
-  const shown = rows.slice(0, isTv ? 13 : 7);
+  const shown = rows.slice(0, isTv ? 12 : 7);
   // Cột cố định (KHÔNG auto) để header + body thẳng hàng tuyệt đối: STT | thời gian (1fr) | cân
   const grid = isTv ? 'grid-cols-[4rem_1fr_8rem]' : 'grid-cols-[3rem_1fr_5rem]';
 
