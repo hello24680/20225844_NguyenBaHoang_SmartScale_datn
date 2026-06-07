@@ -3,7 +3,7 @@
  * Xử lý và transform weight data
  */
 
-import { ScaleStatus } from '../constants/scaleConstants';
+import { ScaleStatus, MIN_VALID_WEIGHT_KG } from '../constants/scaleConstants';
 
 /**
  * Kiểm tra xem record có nên thêm vào history không
@@ -22,6 +22,24 @@ export const shouldAddToHistory = (newRecord, history) => {
   }
 
   return true;
+};
+
+/**
+ * Lọc lượt cân "thật" cho đồ thị / thống kê cân nặng người.
+ * Bỏ: lượt chưa ổn định (status != stable), dưới sàn tuyệt đối, hoặc thấp bất thường so với
+ * median (cân-trống / đặt-chân-hờ / vật nhẹ — không phải số đo cơ thể).
+ * Median tự thích nghi theo cân nặng thật → không lệ thuộc 1 ngưỡng tuyệt đối cố định.
+ * (Hầu hết bản ghi hiện là "stable" nên median là tín hiệu chính; guard status để future-proof.)
+ */
+export const filterRealWeighIns = (records) => {
+  const stable = records.filter(
+    (r) => r.status === ScaleStatus.STABLE && Number(r.weight) >= MIN_VALID_WEIGHT_KG
+  );
+  if (stable.length < 3) return stable; // quá ít dữ liệu để suy median đáng tin → giữ nguyên
+  const sorted = stable.map((r) => Number(r.weight)).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const floor = median * 0.5; // bỏ lượt < 50% median (vd median ~62kg → bỏ <31kg)
+  return stable.filter((r) => Number(r.weight) >= floor);
 };
 
 /**

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../Icon';
 import { usePreferences } from '../../hooks/usePreferences';
-import { convertWeightUnit, formatWeight } from '../../utils/weightHandlers';
+import { convertWeightUnit, formatWeight, filterRealWeighIns } from '../../utils/weightHandlers';
 
 const WINDOW_DAYS = 30;
 const PRIMARY_TONE = 'text-primary bg-primary/10';
@@ -11,11 +11,13 @@ export const WeightStatsStrip = ({ history, unit }) => {
   const { t } = usePreferences();
   const [now] = useState(() => Date.now()); // chốt mốc thời gian 1 lần (tránh impure trong render)
   const cutoff = now - WINDOW_DAYS * 24 * 60 * 60 * 1000;
-  const inWindow = history.filter((d) => d.timestamp >= cutoff);
+  // Bỏ lượt cân không phải số đo người thật (cùng quy tắc filterRealWeighIns với đồ thị) → chỉ số khớp.
+  const valid = filterRealWeighIns(history);
+  const inWindow = valid.filter((d) => d.timestamp >= cutoff);
 
   let stat = null;
-  if (history.length > 0) {
-    const latest = history[0].weight; // history desc → [0] là mới nhất
+  if (valid.length > 0) {
+    const latest = valid[0].weight; // valid desc → [0] là lượt hợp lệ mới nhất
     const sorted = inWindow.slice().sort((a, b) => a.timestamp - b.timestamp);
     const first = sorted[0]?.weight ?? latest; // đầu kỳ trong cửa sổ
     const change = latest - first;

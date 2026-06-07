@@ -9,9 +9,15 @@ const RANGES = [
   { days: 90, key: 'dash.range.90' },
 ];
 
+const pad = (n) => String(n).padStart(2, '0');
 const fmtDate = (ts) => {
   const d = new Date(ts);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+};
+// Tooltip: ngày + giờ để phân biệt nhiều lượt cân CÙNG ngày (cùng nhãn trục X)
+const fmtDateTime = (ts) => {
+  const d = new Date(ts);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 // Biểu đồ cân nặng theo thời gian (mỗi lượt cân = 1 điểm, nối đường)
@@ -21,17 +27,24 @@ export const WeightChart = ({ data, unit }) => {
   const [now] = useState(() => Date.now()); // chốt mốc thời gian 1 lần (tránh impure trong render)
   const cutoff = now - rangeDays * 24 * 60 * 60 * 1000;
 
-  // data = history desc (mới→cũ). Lọc theo cửa sổ + sắp tăng dần theo thời gian.
+  // Lọc theo cửa sổ thời gian + sắp tăng dần. dataKey trục X = `ts` (timestamp) → MỖI điểm 1 khoá
+  // DUY NHẤT (tránh recharts gộp các lượt cùng ngày → tooltip lấy nhầm điểm cùng nhãn ngày).
   const points = data
     .filter((d) => d.timestamp >= cutoff)
     .slice()
     .sort((a, b) => a.timestamp - b.timestamp)
     .map((d) => ({
-      date: fmtDate(d.timestamp),
+      ts: d.timestamp,
       value: Number(convertWeightUnit(d.weight, 'kg', unit).toFixed(2)),
     }));
 
   const latestVal = points.length ? points[points.length - 1].value : 0;
+
+  // Trục Y: bắt đầu từ 0, mỗi vạch 20 (đơn vị hiện tại); trần làm tròn lên bội số 20.
+  const maxVal = points.reduce((m, p) => Math.max(m, p.value), 0);
+  const yMax = Math.max(20, Math.ceil((maxVal + 1) / 20) * 20);
+  const yTicks = [];
+  for (let v = 0; v <= yMax; v += 20) yTicks.push(v);
 
   return (
     <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6 h-full flex flex-col">
@@ -74,14 +87,14 @@ export const WeightChart = ({ data, unit }) => {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#9ca3af" strokeOpacity={0.15} vertical={false} />
-              <XAxis dataKey="date" tick={{ fill: '#9ca3af', fontSize: 12 }} tickLine={false}
-                axisLine={{ stroke: '#9ca3af', strokeOpacity: 0.2 }} minTickGap={24} />
+              <XAxis dataKey="ts" tickFormatter={fmtDate} tick={{ fill: '#9ca3af', fontSize: 12 }} tickLine={false}
+                axisLine={{ stroke: '#9ca3af', strokeOpacity: 0.2 }} minTickGap={40} />
               <YAxis tick={{ fill: '#9ca3af', fontSize: 12 }} tickLine={false} axisLine={false} width={40}
-                domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={(v) => v.toFixed(0)} />
+                domain={[0, yMax]} ticks={yTicks} tickFormatter={(v) => v.toFixed(0)} />
               <Tooltip
                 contentStyle={{ backgroundColor: '#111618', borderColor: '#333', borderRadius: 8, color: '#fff' }}
                 itemStyle={{ color: '#fff' }}
-                labelFormatter={(label) => t('dash.chartTooltipDate', { date: label })}
+                labelFormatter={(ts) => t('dash.chartTooltipDate', { date: fmtDateTime(ts) })}
                 formatter={(value) => [`${value} ${unit}`, t('dash.chartTooltipWeight')]}
               />
               <Area type="monotone" dataKey="value" stroke="#0d9fe7" strokeWidth={2.5} fill="url(#wColor)" fillOpacity={1}
