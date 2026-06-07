@@ -43,8 +43,10 @@
 #define DEFAULT_WIFI_PASSWORD   "19042004"  // Replace with your WiFi password
 
 // ===== MQTT BROKER CONFIGURATION =====
-#define MQTT_BROKER             "broker.hivemq.com" // HiveMQ public broker
+#define MQTT_BROKER             "mqtt.toolhub.app"   // broker của thầy (toolhub) — yêu cầu auth
 #define MQTT_PORT               1883                 // MQTT port (1883 for non-SSL)
+#define MQTT_USERNAME           "hoangnb"            // auth username
+#define MQTT_PASSWORD           "20225844"           // auth password
 
 // ===== WEIGHING SETTINGS =====
 #define TARE_COUNTDOWN_SEC  5           // Countdown time for user to clear scale (5 seconds)
