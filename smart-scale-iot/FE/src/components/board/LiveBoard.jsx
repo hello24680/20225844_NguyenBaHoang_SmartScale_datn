@@ -15,7 +15,9 @@ export function LiveBoard({ variant = 'login' }) {
   const { t } = usePreferences();
   const isTv = variant === 'tv';
   const { rows, status } = useLiveBoard();
-  const shown = rows.slice(0, isTv ? 15 : 7);
+  const shown = rows.slice(0, isTv ? 13 : 7);
+  // Cột cố định (KHÔNG auto) để header + body thẳng hàng tuyệt đối: STT | thời gian (1fr) | cân
+  const grid = isTv ? 'grid-cols-[4rem_1fr_8rem]' : 'grid-cols-[3rem_1fr_5rem]';
 
   return (
     <div className="w-full rounded-xl border border-white/15 bg-[#0a2540]/50 backdrop-blur-md overflow-hidden shadow-2xl">
@@ -31,7 +33,7 @@ export function LiveBoard({ variant = 'login' }) {
       </div>
 
       {/* Hàng tiêu đề */}
-      <div className={`grid grid-cols-[3rem_1fr_auto] gap-3 px-5 py-2 font-mono uppercase tracking-wider text-white/40 border-b border-white/5 ${isTv ? 'text-xs' : 'text-[10px]'}`}>
+      <div className={`grid ${grid} gap-3 px-5 py-2 font-mono uppercase tracking-wider text-white/40 border-b border-white/5 ${isTv ? 'text-xs' : 'text-[10px]'}`}>
         <div>{t('board.stt')}</div>
         <div className="text-center">{t('board.time')}</div>
         <div className="text-right">{t('board.weight')}</div>
@@ -45,7 +47,7 @@ export function LiveBoard({ variant = 'login' }) {
           {shown.map((r, i) => (
             <li
               key={r.id}
-              className={`relative grid grid-cols-[3rem_1fr_auto] gap-3 items-center px-5 border-b border-white/5 last:border-0 ${isTv ? 'h-16' : 'h-11'}`}
+              className={`relative grid ${grid} gap-3 items-center px-5 border-b border-white/5 last:border-0 ${isTv ? 'h-14' : 'h-11'}`}
             >
               {i === 0 && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-primary" />}
               <span className={`font-mono text-white/55 ${isTv ? 'text-lg' : 'text-[13px]'}`}>#{r.id}</span>
@@ -53,7 +55,7 @@ export function LiveBoard({ variant = 'login' }) {
                 <span className={`text-white/40 ${isTv ? 'text-xs' : 'text-[10px]'}`}>{fmtDate(r.timestamp)}</span>
                 <span className={`text-white/75 ${isTv ? 'text-base' : 'text-[13px]'}`}>{fmtTime(r.timestamp)}</span>
               </span>
-              <span className={`text-right font-mono font-bold ${i === 0 ? 'text-primary' : 'text-white'} ${isTv ? 'text-3xl' : 'text-lg'}`}>
+              <span className={`whitespace-nowrap text-right font-mono font-bold ${i === 0 ? 'text-primary' : 'text-white'} ${isTv ? 'text-3xl' : 'text-lg'}`}>
                 {Number(r.weight).toFixed(2)}
                 <span className={`ml-1 font-normal text-white/50 ${isTv ? 'text-base' : 'text-xs'}`}>kg</span>
               </span>
