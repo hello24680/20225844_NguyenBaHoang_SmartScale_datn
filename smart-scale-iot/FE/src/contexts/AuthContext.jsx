@@ -29,9 +29,9 @@ export const AuthProvider = ({ children }) => {
     init();
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, remember = true) => {
     const { token, user } = await apiClient.post('/api/v1/auth/login', { email, password });
-    setAuthToken(token);
+    setAuthToken(token, remember);
     setUser(user);        // hiện ngay name/role
     await refreshUser();  // /login chỉ trả user rút gọn (không info) → lấy đủ avatar/cover từ /me để sidebar có ảnh ngay
   };

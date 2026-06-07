@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { SmartScaleMark } from '../components/SmartScaleLogo';
 import { useAuth } from '../hooks/useAuth';
 import { usePreferences } from '../hooks/usePreferences';
 
@@ -8,6 +9,7 @@ export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -19,7 +21,7 @@ export const LoginPage = () => {
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
+      await login(email, password, remember);
       navigate('/');
     } catch (err) {
       setError(err.response?.data?.message || err.message || t('auth.loginFailed'));
@@ -35,7 +37,7 @@ export const LoginPage = () => {
           {/* Logo + tên app */}
           <div className="flex items-center gap-3 mb-4">
             <div className="bg-primary/10 p-3 rounded-lg">
-              <Icon name="scale" className="text-primary" size={28} />
+              <SmartScaleMark className="text-primary" size={34} />
             </div>
             <div>
               <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('auth.appName')}</h1>
@@ -73,6 +75,12 @@ export const LoginPage = () => {
                   <Icon name={showPwd ? 'eye_off' : 'eye'} size={18} />
                 </button>
               </div>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer select-none mt-1">
+              <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
+                className="checkbox checkbox-sm checkbox-primary" />
+              <span className="text-sm text-gray-600 dark:text-gray-300">{t('auth.rememberMe')}</span>
             </label>
 
             <button type="submit" disabled={loading}
