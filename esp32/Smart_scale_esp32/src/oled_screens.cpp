@@ -59,9 +59,14 @@ static void drawCenteredUTF8(U8G2 &u8g2, int y, const char *text) {
 // P0 — WELCOME
 // =========================================================================
 void showWelcome(U8G2 &u8g2, const OledContext &ctx) {
-  // Logo: chu "S" lon font logisoso24 ben trai
-  u8g2.setFont(u8g2_font_logisoso24_tr);
-  u8g2.drawStr(2, 38, "S");
+  // Logo: cung song toa ra tu 1 diem tren ban can (dong bo logo he thong)
+  // Tam tin hieu (16,33); 3 cung nua-tren ban kinh 6/11/16; cham giua + thanh nen bo goc.
+  const int lx = 16, ly = 33;
+  u8g2.drawCircle(lx, ly, 6,  U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+  u8g2.drawCircle(lx, ly, 11, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+  u8g2.drawCircle(lx, ly, 16, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+  u8g2.drawDisc(lx, ly, 1);              // cham nguon tin hieu
+  u8g2.drawRBox(lx - 12, 37, 24, 4, 1);  // thanh nen (ban can)
 
   // Tieu de "Smart Scale"
   u8g2.setFont(u8g2_font_7x13B_mf);
