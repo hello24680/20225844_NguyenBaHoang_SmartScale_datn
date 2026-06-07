@@ -1,5 +1,5 @@
 const prisma = require('../config/prisma.client');
-const bcrypt = require('bcrypt');
+const { hashPassword, verifyPassword } = require('../lib/password');
 
 // Field thuộc bảng users (auth)
 const USER_FIELDS = ['name', 'email', 'notifyByEmail'];
@@ -54,7 +54,7 @@ const updateProfile = async (userId, updateData) => {
     if (updateData[key] !== undefined) userPatch[key] = updateData[key];
   }
   if (updateData.password) {
-    userPatch.passwordHash = await bcrypt.hash(updateData.password, 10);
+    userPatch.passwordHash = await hashPassword(updateData.password);
   }
 
   const infoPatch = {};
@@ -94,11 +94,11 @@ const changePassword = async (userId, { currentPassword, newPassword }) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new Error('User not found');
 
-  const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+  const ok = await verifyPassword(currentPassword, user.passwordHash);
   if (!ok) throw new Error('Mật khẩu hiện tại không đúng');
   if (currentPassword === newPassword) throw new Error('Mật khẩu mới phải khác mật khẩu cũ');
 
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await hashPassword(newPassword);
   await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
   return { changed: true };
 };
@@ -109,7 +109,7 @@ const deleteAccount = async (userId, { password }) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new Error('User not found');
 
-  const ok = await bcrypt.compare(password, user.passwordHash);
+  const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) throw new Error('Mật khẩu không đúng');
 
   await prisma.user.delete({ where: { id: userId } });

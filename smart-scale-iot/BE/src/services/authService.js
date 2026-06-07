@@ -1,9 +1,9 @@
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const prisma = require('../config/prisma.client');
 const { sendResetCode } = require('../lib/mailer');
 const { allow } = require('../lib/rateLimiter');
+const { hashPassword, verifyPassword } = require('../lib/password');
 
 const EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
@@ -37,7 +37,7 @@ const register = async ({ email, password, name }) => {
     throw new Error('Email đã được đăng ký');
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await hashPassword(password);
   const user = await prisma.user.create({
     data: { email, passwordHash, name, role: 'user' }
   });
@@ -55,7 +55,7 @@ const login = async ({ email, password }) => {
     throw new Error('Email hoặc mật khẩu không đúng');
   }
 
-  const ok = await bcrypt.compare(password, user.passwordHash);
+  const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) {
     throw new Error('Email hoặc mật khẩu không đúng');
   }
@@ -129,7 +129,7 @@ const resetPassword = async ({ email, code, newPassword }) => {
   if (!user.resetCodeExpiresAt || user.resetCodeExpiresAt < new Date()) {
     throw new Error('Mã xác nhận đã hết hạn');
   }
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await hashPassword(newPassword);
   await prisma.user.update({
     where: { id: user.id },
     data: { passwordHash, resetCode: null, resetCodeExpiresAt: null },
