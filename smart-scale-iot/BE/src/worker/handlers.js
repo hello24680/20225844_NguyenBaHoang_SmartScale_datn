@@ -13,6 +13,7 @@
 const prisma = require('../config/prisma.client');
 const { deviceService } = require('../services');
 const { DEFAULT_CALI_FACTOR } = require('../config/constants');
+const { notifyWeighIn } = require('./notifier');
 
 // ─── WEIGHT ────────────────────────────────────────────────────────────────────
 const handleWeight = async (data) => {
@@ -77,6 +78,15 @@ const handleWeight = async (data) => {
   console.log(
     `[Worker] Weight saved ${weight}kg ← ${deviceId} (userId=${userId ?? 'guest'}, claimed=${!!ticket})`
   );
+
+  // Gửi email kết quả (best-effort): chỉ khi đã gắn user + lượt ổn định.
+  // KHÔNG await (đỡ chặn message kế) + .catch (mail lỗi không làm rớt handler, record đã lưu).
+  const status = weightStatus || 'stable';
+  if (userId && status === 'stable') {
+    notifyWeighIn(userId, w, timestamp).catch((e) =>
+      console.error('[Worker] notifyWeighIn failed:', e.message)
+    );
+  }
 };
 
 // ─── CONFIG ACK ────────────────────────────────────────────────────────────────
