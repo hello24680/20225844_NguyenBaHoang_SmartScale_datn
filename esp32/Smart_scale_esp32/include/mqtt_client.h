@@ -30,9 +30,4 @@ void mqtt_publish_heartbeat();
 // Heartbeat scheduler (gọi mỗi loop, tự throttle 60s)
 void mqtt_tick_heartbeat();
 
-// Backward compat aliases (sẽ deprecate)
-void mqtt_publish_config_response(bool success, const char* message);
-void mqtt_publish_wifi_response(bool success, const char* message, const char* ssid);
-void mqtt_publish_config_to_be();
-
 #endif

@@ -45,8 +45,6 @@ void oled_update_context(const OledContext& ctx) {
   oled_ctx = ctx;
 }
 
-void oled_mark_dirty() { dirty = true; }
-
 OledPage oled_current_page() { return current_page; }
 
 // =========================================================================

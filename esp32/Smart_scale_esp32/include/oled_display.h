@@ -57,9 +57,6 @@ void oled_render();
 // Update context fields (call from main.cpp loop)
 void oled_update_context(const OledContext& ctx);
 
-// Force next render bat ke refresh timer
-void oled_mark_dirty();
-
 // Page hien tai (cho main.cpp doc khi xu ly BT3)
 OledPage oled_current_page();
 

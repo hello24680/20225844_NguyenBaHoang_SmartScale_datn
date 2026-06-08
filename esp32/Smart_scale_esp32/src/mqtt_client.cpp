@@ -394,24 +394,3 @@ void mqtt_publish_heartbeat() {
   mqttClient.publish(topicData.c_str(), payload.c_str());
   // Verbose log throttled (đã in [MQTT] connect log ban đầu)
 }
-
-// ─── Backward-compat aliases (giữ để code cũ còn link) ────────────────────────
-
-void mqtt_publish_config_response(bool success, const char* message) {
-  mqtt_publish_config_ack(success, message);
-}
-
-void mqtt_publish_wifi_response(bool success, const char* message, const char* ssid) {
-  // Diff signature: gọi mqtt_publish_wifi_ack với arg mapping
-  if (success) {
-    mqtt_publish_wifi_ack(true, ssid, nullptr);
-  } else {
-    mqtt_publish_wifi_ack(false, ssid, message);
-  }
-}
-
-void mqtt_publish_config_to_be() {
-  // Deprecated: BE-authoritative, không cần ESP32 push config snapshot.
-  // Giữ stub để link không vỡ; sẽ dọn sau khi caller đã chuyển sang config_ack.
-  Serial.println("[MQTT] config_to_be: deprecated, skipping");
-}

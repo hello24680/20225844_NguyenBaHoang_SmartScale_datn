@@ -81,34 +81,6 @@ void scale_tare() {
   Serial.printf("[Scale] Tare complete (base=%ld + trim=%ld)\n", s_tare_base, s_offset_trim);
 }
 
-/**
- * Get current weight reading
- */
-float scale_get_weight() {
-  if (!initialized) {
-    Serial.println("[Scale] ERROR: Scale not initialized!");
-    return 0.0f;
-  }
-
-  if (!scale.is_ready()) {
-    Serial.println("[Scale] WARNING: Scale not ready");
-    return 0.0f;
-  }
-
-  // Get raw value for debugging
-  long raw_value = scale.read_average(WEIGHT_SAMPLES);
-  Serial.print("[Scale Debug] Raw value: ");
-  Serial.println(raw_value);
-
-  // Get weight with averaging
-  float weight = scale.get_units(WEIGHT_SAMPLES);
-  Serial.print("[Scale Debug] Converted weight: ");
-  Serial.print(weight, 4);
-  Serial.println(" kg");
-
-  return weight;
-}
-
 float scale_get_weight_n(uint8_t samples) {
   if (!initialized) return 0.0f;
   if (samples < 1) samples = 1;
