@@ -765,6 +765,7 @@ enum WifiState { WST_STA_TRY, WST_DEFAULT_TRY, WST_STA_RUN, WST_STA_RECONNECT, W
 static WifiState wstate = WST_OFFLINE;
 static uint32_t  wstate_since = 0;
 static bool      boot_from_empty_nvs = false;
+static bool      force_offline = false;   // BT2 ép offline thủ công (RAM, không NVS)
 
 // AP portal (192.168.4.1)
 static WebServer apServer(80);
@@ -938,6 +939,31 @@ static void wifi_enter_offline() {
   Serial.println("[WiFi] === OFFLINE (van can, khong AP, khong retry) ===");
 }
 
+// BT2 toggle: ép offline THẬT (ngắt STA) / online lại (nạp creds + nối lại → replay sẵn có).
+// force_offline ở RAM → reboot quay về online bình thường.
+void wifi_set_offline(bool on) {
+  if (on) {
+    force_offline = true;
+    wifi_stop_weigh_server();
+    WiFi.disconnect(true);            // tắt STA thật → mqtt rớt → cân khi offline sẽ buffer_append
+    wstate = WST_OFFLINE; wstate_since = millis();
+    Serial.println("[WiFi] === FORCE OFFLINE (BT2) ===");
+  } else {
+    force_offline = false;
+    String ssid, pass;
+    if (wifi_creds_load(ssid, pass)) {
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(ssid.c_str(), pass.c_str());
+      wstate = WST_STA_RECONNECT; wstate_since = millis();
+      Serial.printf("[WiFi] FORCE ONLINE -> reconnect '%s'\n", ssid.c_str());
+    } else {
+      wstate = WST_OFFLINE; wstate_since = millis();   // NVS trống → vẫn offline
+      Serial.println("[WiFi] FORCE ONLINE nhung NVS trong -> van offline");
+    }
+  }
+}
+bool wifi_is_forced_offline() { return force_offline; }
+
 void wifi_setup() {
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -1008,9 +1034,9 @@ void wifi_tick() {
       break;
 
     case WST_OFFLINE:
-      // Bo retry STA chu dong (theo yeu cau: can dat o B1, co kiem tra dinh ky).
-      // Van tu hoi phuc neu WiFi tu len lai; muon doi WiFi -> BT3 long-press vao AP.
-      if (WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
+      // Bo retry STA chu dong. Van tu hoi phuc neu WiFi tu len lai — TRU khi
+      // force_offline (BT2 ep offline thu cong): giu offline, khong tu noi lai.
+      if (!force_offline && WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
       break;
 
     case WST_AP:

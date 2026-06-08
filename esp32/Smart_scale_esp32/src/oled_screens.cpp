@@ -126,8 +126,13 @@ void showIdle(U8G2 &u8g2, const OledContext &ctx) {
   drawBatteryIcon(u8g2, 100, 9, ctx.battery_pct);
   u8g2.drawHLine(0, 12, 128);
 
-  // Center "Sẵn sàng" (Vietnamese)
-  vnDrawCentered(u8g2, 30, "Sẵn sàng");
+  // Center: "Sẵn sàng" — hoặc nhãn ép-offline thủ công (BT2)
+  if (ctx.manual_offline) {
+    u8g2.setFont(u8g2_font_6x10_tf);
+    drawCenteredUTF8(u8g2, 30, "OFFLINE (BT2)");
+  } else {
+    vnDrawCentered(u8g2, 30, "Sẵn sàng");
+  }
 
   // Hint "Bước lên cân" — hoặc số record offline chưa gửi (nếu có)
   if (ctx.buffered_count > 0) {
@@ -255,11 +260,15 @@ void showInfo(U8G2 &u8g2, const OledContext &ctx) {
   }
 
   u8g2.setCursor(0, 44);
-  snprintf(buf, sizeof(buf), "WiFi:%s",
-           ctx.wifi_ssid ? ctx.wifi_ssid : "--");
-  u8g2.print(buf);
-  snprintf(buf, sizeof(buf), " %ddBm", ctx.wifi_rssi);
-  u8g2.print(buf);
+  if (ctx.manual_offline) {
+    u8g2.print("WiFi: OFFLINE (BT2)");
+  } else {
+    snprintf(buf, sizeof(buf), "WiFi:%s",
+             ctx.wifi_ssid ? ctx.wifi_ssid : "--");
+    u8g2.print(buf);
+    snprintf(buf, sizeof(buf), " %ddBm", ctx.wifi_rssi);
+    u8g2.print(buf);
+  }
 
   // Uptime
   uint32_t sec = millis() / 1000;

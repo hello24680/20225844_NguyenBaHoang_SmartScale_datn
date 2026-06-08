@@ -41,6 +41,7 @@ struct OledContext {
   IPAddress local_ip;
   bool ask_stepoff;              // true => COMPLETE hiện "Moi buoc xuong"
   int buffered_count;            // số record offline chưa gửi (hiện ở IDLE)
+  bool manual_offline;           // true = ép offline thủ công (BT2) → hiện nhãn riêng
 };
 
 // =========================================================================

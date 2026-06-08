@@ -64,7 +64,7 @@
 #define OCCUPIED_PROMPT_MS     60000    // 1 phút đứng yên -> OLED nhắc bước xuống
 #define MAX_REASONABLE_KG      250.0f   // vượt -> reject (vật rơi/sự cố)
 #define IDLE_REZERO_MS         30000    // idle drift gần-0 kéo dài -> tự tare lại
-#define BT2_LONGPRESS_MS       3000     // giữ BT2 = tare
+#define BT2_LONGPRESS_MS       5000     // giữ BT2 5s = reboot mềm (đồng bộ BT3)
 
 // ===== WIFI / AP / OFFLINE TIMINGS =====
 #define STA_CONNECT_TIMEOUT_MS      15000   // STA first-try timeout

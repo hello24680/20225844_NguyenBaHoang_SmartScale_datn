@@ -10,7 +10,7 @@
 
 #include <Arduino.h>
 
-#define BT2_PIN 32   // IO32 — "ACTION" button (force re-weigh / tare — Phase 6+)
+#define BT2_PIN 32   // IO32 — tap=toggle Online/Offline · giữ 5s=reboot mềm
 #define BT3_PIN 33   // IO33 — "MENU" button (OLED page toggle)
 
 void buttons_init();

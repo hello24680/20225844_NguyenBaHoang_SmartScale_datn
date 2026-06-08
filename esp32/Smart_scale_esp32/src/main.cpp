@@ -155,7 +155,7 @@ void setup() {
   Serial.println("  'q' - Enter AP config mode");
   Serial.print("  Web Interface: http://"); Serial.println(wifi_get_ip());
 #endif
-  Serial.println("  BT2 tap=re-weigh / hold 3s=tare | BT3 tap=page / hold 5s=AP");
+  Serial.println("  BT2 tap=on/offline / hold 5s=reboot | BT3 tap=page / hold 5s=AP (tap in AP=exit)");
   Serial.println("---------------------------------------\n");
 }
 
@@ -184,9 +184,17 @@ void loop() {
 
   handle_serial_input();
 
-  // BT2: tap = can lai (override), giu 3s = tare
-  if (bt2_tapped())       start_weighing();
-  if (bt2_long_pressed()) { scale_tare(); Serial.println("[BT2] long-press -> tare"); }
+  // BT2: tap = toggle Online/Offline (ngắt mạng thật) · giữ 5s = reboot mềm (như reset)
+#if ENABLE_NETWORK
+  if (bt2_tapped() && current_state == W_IDLE) {
+    wifi_set_offline(!wifi_is_forced_offline());
+  }
+#endif
+  if (bt2_long_pressed()) {
+    Serial.println("[BT2] long-press -> reboot");
+    delay(200);
+    ESP.restart();
+  }
 
   if (raw_debug_active && current_state == W_IDLE) {
     static unsigned long last_raw_print = 0;
@@ -402,6 +410,7 @@ void update_oled_context_live() {
   else                  { c.wifi_ssid = NULL; }
   c.local_ip = WiFi.localIP();
   c.buffered_count = buffer_pending();
+  c.manual_offline = wifi_is_forced_offline();
 #else
   c.wifi_connected = false;
   c.wifi_rssi = -127;
