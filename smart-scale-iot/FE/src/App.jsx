@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { Sidebar } from './components/Sidebar';
+import { AppErrorBoundary } from './components/ErrorBoundary';
 import { Icon } from './components/Icon';
 import { SmartScaleMark } from './components/SmartScaleLogo';
 import { AuthProvider } from './contexts/AuthContext';
@@ -130,7 +131,9 @@ function App() {
       <AuthProvider>
         <PreferencesProvider>
           <ToastProvider>
-            <AppContent />
+            <AppErrorBoundary>
+              <AppContent />
+            </AppErrorBoundary>
           </ToastProvider>
         </PreferencesProvider>
       </AuthProvider>

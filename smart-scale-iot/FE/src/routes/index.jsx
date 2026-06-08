@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { Dashboard } from '../pages/Dashboard';
 import { HistoryLog } from '../pages/HistoryLog';
 import { UserProfile } from '../pages/UserProfile';
@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { ClaimPage } from '../pages/ClaimPage';
 import { BoardPage } from '../pages/BoardPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
 import { PrivateRoute } from '../components/PrivateRoute';
 
 export const AppRoutes = ({
@@ -71,8 +72,8 @@ export const AppRoutes = ({
       <Route path="/wellness" element={<PrivateRoute><ComingSoonPage page="Wellness Goals" /></PrivateRoute>} />
       <Route path="/balance"  element={<PrivateRoute><ComingSoonPage page="Balance Analysis" /></PrivateRoute>} />
 
-      {/* Catch-all */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* Catch-all → trang 404 */}
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 };
