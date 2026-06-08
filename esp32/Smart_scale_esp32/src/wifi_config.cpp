@@ -1025,3 +1025,4 @@ void wifi_tick() {
 }
 
 bool wifi_is_offline() { return wstate == WST_OFFLINE; }
+bool wifi_is_ap()      { return wstate == WST_AP; }

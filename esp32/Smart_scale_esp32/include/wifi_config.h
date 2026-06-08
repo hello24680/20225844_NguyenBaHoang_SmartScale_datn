@@ -56,6 +56,7 @@ bool wifi_take_force_ap_flag();
 void wifi_setup();          // goi 1 lan trong setup()
 void wifi_tick();           // goi moi loop()
 bool wifi_is_offline();     // true khi OFFLINE
+bool wifi_is_ap();          // true khi dang o AP config mode (WST_AP)
 void wifi_enter_ap();       // first-boot / force_ap / bao tri
 void wifi_stop_weigh_server();
 

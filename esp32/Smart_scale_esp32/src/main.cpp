@@ -167,6 +167,14 @@ void loop() {
 
 #if ENABLE_NETWORK
   wifi_tick();      // state machine non-blocking (STA/RECONNECT/OFFLINE/AP)
+  if (wifi_is_ap()) {
+    // AP config mode: CHỈ phục vụ portal (wifi_tick đã lo DNS+web) + render.
+    // Bỏ qua cân/nút/HX711 → màn AP ổn định (fix bug auto-detect/BT3 đá văng AP).
+    if (bt3_tapped()) { Serial.println("[BT3] tap -> exit AP (reboot)"); delay(150); ESP.restart(); }
+    update_oled_context_live();
+    oled_render();
+    return;
+  }
   if (wifi_is_connected()) {
     wifi_handle_weigh_server();
     mqtt_loop();
