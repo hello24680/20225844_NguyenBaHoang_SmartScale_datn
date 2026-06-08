@@ -18,14 +18,6 @@ const getWeights = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// GET /api/v1/weights/latest
-const getLatest = async (req, res, next) => {
-  try {
-    const data = await weightDataService.getLatestWeight({ userId: ownerFilter(req) });
-    res.json({ success: true, data });
-  } catch (err) { next(err); }
-};
-
 // DELETE /api/v1/weights/:id — chỉ admin (gate requireAdmin ở route); xoá được mọi record kể cả guest
 const deleteWeight = async (req, res, next) => {
   try {
@@ -39,4 +31,4 @@ const deleteWeight = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-module.exports = { getWeights, getLatest, deleteWeight };
+module.exports = { getWeights, deleteWeight };

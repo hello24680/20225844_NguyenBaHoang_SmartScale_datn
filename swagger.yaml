@@ -260,12 +260,6 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: array, items: { $ref: '#/components/schemas/WeightRecord' } }
-  /weights/latest:
-    get:
-      tags: [Weights]
-      summary: Lượt cân mới nhất (cùng filter rule)
-      responses:
-        '200': { description: OK }
   /weights/{id}:
     delete:
       tags: [Weights]

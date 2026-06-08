@@ -1,16 +1,5 @@
 import { apiClient } from './apiClient';
 
-// GET latest weight
-const getLatest = async () => {
-  const data = await apiClient.get('/api/v1/weights/latest');
-  return {
-    id: data.id,
-    weight: parseFloat(data.weight),
-    status: data.status,
-    timestamp: new Date(data.timestamp).getTime(),
-  };
-};
-
 // GET weight history (BE default limit=50; truyền limit/offset nếu cần phân trang sau)
 const getHistory = async () => {
   const dataList = await apiClient.get('/api/v1/weights');
@@ -27,4 +16,4 @@ const deleteWeight = async (id) => {
   return await apiClient.delete(`/api/v1/weights/${id}`);
 };
 
-export const weightService = { getLatest, getHistory, deleteWeight };
+export const weightService = { getHistory, deleteWeight };
