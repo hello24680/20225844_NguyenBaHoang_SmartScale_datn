@@ -62,6 +62,7 @@
 #define STEPOFF_THRESHOLD_KG   0.25f    // < ngưỡng này coi như đã bước xuống
 #define STEPOFF_DEBOUNCE_MS    1500     // giữ gần-0 đủ lâu mới reset/re-zero
 #define OCCUPIED_PROMPT_MS     60000    // 1 phút đứng yên -> OLED nhắc bước xuống
+#define COMPLETE_RECOVER_MS    25000    // COMPLETE kẹt tải dai >= đây -> auto re-tare + IDLE (chong khoa khi dat can/false-trigger)
 #define MAX_REASONABLE_KG      250.0f   // vượt -> reject (vật rơi/sự cố)
 #define IDLE_REZERO_MS         30000    // idle drift gần-0 kéo dài -> tự tare lại
 #define BT2_LONGPRESS_MS       5000     // giữ BT2 5s = reboot mềm (đồng bộ BT3)

@@ -380,9 +380,18 @@ void process_state_machine() {
           oled_set_page(OLED_IDLE);
           Serial.println("[Weighing] Stepped off -> IDLE (ready)");
         }
-      } else {                                   // con nguoi dung
+      } else {                                   // con tai tren can
         stepoff_since = 0;
         if (now - occupied_since >= OCCUPIED_PROMPT_MS) g_ask_stepoff = true;
+        // Tai dai khong roi (dat can xuong san = tai ket cau / false-trigger): qua
+        // COMPLETE_RECOVER_MS -> auto re-tare (nhan tai hien tai lam moc 0) + IDLE -> chong khoa.
+        if (now - occupied_since >= COMPLETE_RECOVER_MS) {
+          scale_tare();
+          g_ask_stepoff = false;
+          current_state = W_IDLE;
+          oled_set_page(OLED_IDLE);
+          Serial.println("[Weighing] COMPLETE stuck -> auto re-tare -> IDLE");
+        }
       }
       break;
   }
