@@ -49,12 +49,12 @@ export const LoginPage = () => {
               Smart<span className="text-primary">Scale</span>
             </span>
           </div>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-white/60">{t('board.tagline')}</p>
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-slate-600 dark:text-white/80">{t('board.tagline')}</p>
           <LiveBoard variant="login" />
           <button
             type="button"
             onClick={goTvBoard}
-            className="inline-flex items-center gap-2 self-start text-sm text-slate-500 transition-colors hover:text-slate-800 dark:text-white/70 dark:hover:text-white"
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white/70 px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900 dark:border-white/20 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
           >
             <Icon name="computer" size={16} /> {t('board.fullscreen')}
           </button>
