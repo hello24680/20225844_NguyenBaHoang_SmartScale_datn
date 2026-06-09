@@ -89,9 +89,8 @@ export const LoginPage = () => {
                 </label>
 
                 <label className="form-control w-full">
-                  <div className="label py-1 flex justify-between">
+                  <div className="label py-1">
                     <span className="label-text text-gray-700 dark:text-gray-300">{t('auth.password')}</span>
-                    <Link to="/forgot-password" className="label-text-alt text-primary hover:underline">{t('auth.forgot')}</Link>
                   </div>
                   <div className="relative">
                     <Icon name="lock" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -106,11 +105,14 @@ export const LoginPage = () => {
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer select-none mt-1">
-                  <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
-                    className="checkbox checkbox-sm checkbox-primary" />
-                  <span className="text-sm text-gray-600 dark:text-gray-300">{t('auth.rememberMe')}</span>
-                </label>
+                <div className="flex items-center justify-between mt-1">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
+                      className="checkbox checkbox-sm checkbox-primary" />
+                    <span className="text-sm text-gray-600 dark:text-gray-300">{t('auth.rememberMe')}</span>
+                  </label>
+                  <Link to="/forgot-password" className="text-sm text-primary hover:underline">{t('auth.forgot')}</Link>
+                </div>
 
                 <button type="submit" disabled={loading}
                   className="btn bg-primary hover:bg-primary/90 text-white border-none mt-3">
