@@ -335,6 +335,26 @@ void showBT3Holding(U8G2 &u8g2, const OledContext &ctx) {
 }
 
 // =========================================================================
+// BT2_HOLDING — giu BT2 de khoi dong (reboot, progress 5s)
+// =========================================================================
+void showBT2Holding(U8G2 &u8g2, const OledContext &ctx) {
+  vnDraw(u8g2, 0, 14, "Giữ để khởi động");
+  u8g2.drawHLine(0, 18, 128);
+
+  uint8_t filled = ctx.stable_count > 5 ? 5 : ctx.stable_count;  // 0..5 (~giay da giu)
+  u8g2.drawFrame(4, 30, 100, 14);
+  if (filled > 0) u8g2.drawBox(6, 32, filled * 19, 10);
+
+  u8g2.setFont(u8g2_font_7x13B_mf);
+  char buf[8];
+  snprintf(buf, sizeof(buf), "%ds", 5 - filled);
+  u8g2.drawStr(108, 41, buf);
+
+  u8g2.setFont(u8g2_font_5x7_tr);
+  u8g2.drawStr(0, 62, "Nha truoc 5s = huy");
+}
+
+// =========================================================================
 // P6 — ERROR (override khi HX711/WiFi fail nghiem trong)
 // =========================================================================
 void showError(U8G2 &u8g2, const OledContext &ctx) {

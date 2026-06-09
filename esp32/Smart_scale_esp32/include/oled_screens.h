@@ -18,6 +18,7 @@ void showComplete (U8G2 &u8g2, const OledContext &ctx);
 void showInfo     (U8G2 &u8g2, const OledContext &ctx);
 void showAPConfig   (U8G2 &u8g2, const OledContext &ctx);
 void showBT3Holding (U8G2 &u8g2, const OledContext &ctx);
+void showBT2Holding (U8G2 &u8g2, const OledContext &ctx);
 void showError      (U8G2 &u8g2, const OledContext &ctx);
 
 #endif

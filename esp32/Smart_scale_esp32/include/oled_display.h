@@ -24,6 +24,7 @@ enum OledPage {
   OLED_INFO,       // toggle Idle <-> Info via BT3 tap
   OLED_AP_CONFIG,  // override khi vao AP mode
   OLED_BT3_HOLDING,// giu BT3 -> progress 5s vao AP
+  OLED_BT2_HOLDING,// giu BT2 -> progress 5s khoi dong (reboot)
   OLED_ERROR       // override khi HX711 fail / WiFi fail keo dai
 };
 

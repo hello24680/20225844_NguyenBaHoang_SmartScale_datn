@@ -184,12 +184,21 @@ void loop() {
 
   handle_serial_input();
 
-  // BT2: tap = toggle Online/Offline (ngắt mạng thật) · giữ 5s = reboot mềm (như reset)
-#if ENABLE_NETWORK
-  if (bt2_tapped() && current_state == W_IDLE) {
-    wifi_set_offline(!wifi_is_forced_offline());
+  // BT2: tap nhanh = toggle Online/Offline · giữ >0.8s = hiện progress khởi động · đủ 5s = reboot · nhả sớm = huỷ
+  if (bt2_hold_ms() > 800 && current_state == W_IDLE
+      && oled_current_page() != OLED_BT2_HOLDING) {
+    oled_set_page(OLED_BT2_HOLDING);
   }
+  if (bt2_tapped() && current_state == W_IDLE) {
+    if (oled_current_page() == OLED_BT2_HOLDING) {
+      oled_set_page(OLED_IDLE);                       // giữ rồi nhả trước 5s -> huỷ
+    }
+#if ENABLE_NETWORK
+    else {
+      wifi_set_offline(!wifi_is_forced_offline());    // tap nhanh -> toggle online/offline
+    }
 #endif
+  }
   if (bt2_long_pressed()) {
     Serial.println("[BT2] long-press -> reboot");
     delay(200);
@@ -418,9 +427,10 @@ void update_oled_context_live() {
   c.local_ip = IPAddress(0, 0, 0, 0);
 #endif
 
-  // BT3 holding progress (cho trang OLED_BT3_HOLDING)
-  if (current_state == W_IDLE && bt3_hold_ms() > 800) {
-    uint32_t held = bt3_hold_ms();
+  // Hold progress (BT2 khoi dong / BT3 AP) — chung stable_count, chỉ 1 nút giữ tại 1 thời điểm
+  uint32_t held = bt3_hold_ms();
+  if (held == 0) held = bt2_hold_ms();
+  if (current_state == W_IDLE && held > 800) {
     c.stable_count = (held / 1000 > 5) ? 5 : (uint8_t)(held / 1000);
   }
 
