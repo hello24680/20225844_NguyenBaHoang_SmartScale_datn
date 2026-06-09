@@ -132,6 +132,7 @@ void setup() {
     DeviceConfig cfg = device_get_config();
     scale_apply_calibration(cfg.caliFactor);
     scale_apply_offset(cfg.offset);
+    scale_tare();   // lay moc 0 that luc boot (can rong) -> lan can dau da dung
   }
 
 #if ENABLE_NETWORK
