@@ -1,4 +1,4 @@
-import { apiClient, apiClientRaw } from './apiClient';
+import { apiClient } from './apiClient';
 
 const getProfile = async () => {
   return await apiClient.get('/api/v1/users/profile');
@@ -18,9 +18,9 @@ const updateNotify = async (notifyByEmail) => {
   return await apiClient.put('/api/v1/users/profile', { notifyByEmail });
 };
 
-// Xoá tài khoản — DELETE có body (mật khẩu xác nhận) → dùng apiClientRaw (axios body qua config.data)
-const deleteAccount = async (password) => {
-  return await apiClientRaw.delete('/api/v1/users/me', { data: { password } });
+// Xoá tài khoản — xác nhận bằng gõ câu (kiểm ở FE) → DELETE không body
+const deleteAccount = async () => {
+  return await apiClient.delete('/api/v1/users/me');
 };
 
 export const userService = { getProfile, updateProfile, changePassword, updateNotify, deleteAccount };

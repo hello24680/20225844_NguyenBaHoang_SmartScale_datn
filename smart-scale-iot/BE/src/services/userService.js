@@ -103,14 +103,10 @@ const changePassword = async (userId, { currentPassword, newPassword }) => {
   return { changed: true };
 };
 
-// Xoá tài khoản — verify mật khẩu. Cascade: UserInfo + ClaimTicket; WeightRecord.userId → NULL (giữ làm khách).
-const deleteAccount = async (userId, { password }) => {
-  if (!password) throw new Error('Cần nhập mật khẩu để xác nhận');
+// Xoá tài khoản — xác nhận bằng gõ câu (kiểm phía FE). Cascade: UserInfo + ClaimTicket; WeightRecord.userId → NULL (giữ làm khách).
+const deleteAccount = async (userId) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new Error('User not found');
-
-  const ok = await verifyPassword(password, user.passwordHash);
-  if (!ok) throw new Error('Mật khẩu không đúng');
 
   await prisma.user.delete({ where: { id: userId } });
   return { deleted: true };

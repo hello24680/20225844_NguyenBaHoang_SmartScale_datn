@@ -329,18 +329,9 @@ paths:
   /users/me:
     delete:
       tags: [Users]
-      summary: Xoá tài khoản (verify mật khẩu trong body)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [password]
-              properties: { password: { type: string } }
+      summary: Xoá tài khoản (xác nhận bằng gõ câu phía client — không gửi body)
       responses:
         '200': { description: Đã xoá (UserInfo+Ticket cascade; WeightRecord.userId→NULL) }
-        '400': { description: Sai mật khẩu }
 
   # ─────────────── CLAIM ───────────────
   /claim/availability:

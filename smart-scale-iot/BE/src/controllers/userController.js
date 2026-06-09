@@ -32,7 +32,6 @@ const updateProfile = async (req, res, next) => {
 const VALIDATION_MSGS = new Set([
   'Thiếu mật khẩu hiện tại hoặc mật khẩu mới', 'Mật khẩu mới phải ≥ 6 ký tự',
   'Mật khẩu hiện tại không đúng', 'Mật khẩu mới phải khác mật khẩu cũ',
-  'Cần nhập mật khẩu để xác nhận', 'Mật khẩu không đúng',
 ]);
 
 // POST /api/v1/users/change-password
@@ -46,13 +45,12 @@ const changePassword = async (req, res, next) => {
   }
 };
 
-// DELETE /api/v1/users/me
+// DELETE /api/v1/users/me — xác nhận bằng gõ câu phía FE, không cần body
 const deleteAccount = async (req, res, next) => {
   try {
-    const result = await userService.deleteAccount(req.user?.id, req.body);
+    const result = await userService.deleteAccount(req.user?.id);
     res.json({ success: true, ...result });
   } catch (err) {
-    if (VALIDATION_MSGS.has(err.message)) return res.status(400).json({ success: false, message: err.message });
     next(err);
   }
 };
