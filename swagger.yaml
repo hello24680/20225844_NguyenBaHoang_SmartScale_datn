@@ -10,30 +10,33 @@ info:
     ## Kiến trúc
     ```
     FE (React) ──HTTPS REST──► BE Express (process A)
-    ESP32 ──MQTT TCP──► HiveMQ broker ◄──MQTT TCP── BE Worker (process B)
+    ESP32 ──MQTT TCP──► mqtt.toolhub.app ◄──MQTT TCP── BE Worker (process B)
                                    │
                           PostgreSQL (Prisma) ◄── A & B share
     ```
     - 2 process Node độc lập: **Express** (REST) + **Worker** (MQTT subscriber → DB).
     - Auth: JWT trong header `Authorization: Bearer <token>` (lưu localStorage ở FE).
-    - Tất cả endpoint mount qua prefix **`/api/v1`**. Trừ `/auth/*` và `/claim/availability` đều cần đăng nhập.
+    - Tất cả endpoint mount qua prefix **`/api/v1`**. Public (không cần đăng nhập): `/auth/*`, `/claim/availability`, `/public/board/*`. Còn lại đều cần đăng nhập.
 
     ---
-    ## MQTT (HiveMQ public broker)
-    - Broker: `broker.hivemq.com` — TCP **1883** (ESP32 + BE Worker), WS **8000** (dự phòng FE; FE hiện KHÔNG còn dùng MQTT).
-    - Payload luôn JSON. QoS 0 (PubSubClient). `{deviceId}` = MAC (hex 12 ký tự).
+    ## MQTT
+    - Broker: `mqtt.toolhub.app` — TCP **1883**, **YÊU CẦU auth** (user `hoangnb`). ESP32 + BE Worker kết nối. FE KHÔNG còn dùng MQTT (đã chuyển sang poll REST).
+    - Payload luôn JSON. ESP32 publish QoS 0 (PubSubClient); BE publish cmd QoS 1. `{deviceId}` = MAC (hex 12 ký tự).
 
     ### Topic 1 — `scale_v1/{deviceId}/data`  (ESP32 → broker → BE Worker sub `scale_v1/+/data`)
     Phân biệt qua field `type`:
     | type | payload | xử lý ở Worker |
     |---|---|---|
-    | `weight` | `{type,deviceId,weight,weightStatus,seq,offlineSec?}` | check claim ticket còn hạn → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket; `seq`+`@@unique([deviceId,seq])` chống trùng khi replay offline; `offlineSec` để backdate lượt cân offline |
-    | `config_ack` | `{type,deviceId,success,message}` | success → set `config_synced_at`, clear `config_pending_since`; fail → log |
-    | `wifi_ack` | `{type,deviceId,success,message}` | success → set `wifi_synced_at`, clear pending; fail → `wifi_sync_failed=true` + log |
-    | `device_log` | `{type,deviceId,level,message}` | INSERT device_logs |
-    | `heartbeat` | `{type,deviceId,rssi,uptimeSec}` | UPDATE devices.lastSeen + status='online' + rssi + uptime_sec |
+    | `weight` | `{type,deviceId,weight,weightStatus,seq?,offlineSec?}` | tra claim ticket còn hạn → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket; `seq`+`@@unique([deviceId,seq])` chống trùng khi replay offline; `offlineSec` để backdate lượt cân offline; lượt LIVE có userId + stable → gửi email kết quả (best-effort) |
+    | `config_ack` | `{type,deviceId,success,message?}` | success → set `config_synced_at`, clear `config_pending_since`; fail → log |
+    | `wifi_ack` | `{type,deviceId,success,ssid?,reason?,revertedTo?}` | success → set `wifi_synced_at`, clear pending; fail (rollback) → `wifi_sync_failed=true` + log "rollback to {revertedTo}: {reason}" |
+    | `device_log` | `{type,deviceId,level,message,code?}` | INSERT device_logs (`code` → tiền tố `[code]`) |
+    | `heartbeat` | `{type,deviceId,rssi?,uptime?}` | UPDATE devices.lastSeen + status='online' + rssi + uptime_sec (payload dùng `uptime`, lưu cột `uptime_sec`) |
+    | `config_data` | `{type,deviceId,name,caliFactor,offset}` | **(legacy)** boot snapshot từ ESP32 cũ → upsert device |
 
-    ### Topic 2 — `scale_v1/{deviceId}/cmd`  (BE → broker → ESP32 sub)
+    > Backward-compat: packet KHÔNG có `type` mà có `weight` → Worker coi như `weight`.
+
+    ### Topic 2 — `scale_v1/{deviceId}/cmd`  (BE Express publish → broker → ESP32 sub)
     BE publish khi admin đổi config/wifi (FE KHÔNG publish):
     | action | payload |
     |---|---|
@@ -64,6 +67,8 @@ info:
 servers:
   - url: http://localhost:6767/api/v1
     description: Local dev (Express)
+  - url: https://api.toolhub.app/scale/api/v1
+    description: Production (server thầy — nginx proxy /scale → :6767)
 
 tags:
   - name: Auth
@@ -76,6 +81,8 @@ tags:
     description: Hồ sơ + đổi mật khẩu + xoá tài khoản
   - name: Claim
     description: Claim-first — quét QR, giữ chỗ 30s, gán lượt cân cho user
+  - name: Public Board
+    description: Bảng dữ liệu cân công khai (TV cổng trường) — KHÔNG cần đăng nhập, chỉ field ẩn danh
   - name: Admin
     description: Analytics + cấu hình thiết bị (yêu cầu role admin)
 
@@ -379,6 +386,36 @@ paths:
         - { name: deviceId, in: query, required: true, schema: { type: string } }
       responses:
         '200': { description: '{ claimed, weight, timestamp } | { claimed:false, expiresIn } | { expired:true }' }
+
+  # ─────────────── PUBLIC BOARD (công khai, không auth) ───────────────
+  /public/board/recent:
+    get:
+      tags: [Public Board]
+      summary: N lượt cân mới nhất của thiết bị board (TV cổng trường) — công khai, ẩn danh
+      description: |
+        deviceId lấy từ env `PUBLIC_BOARD_DEVICE_ID` phía server (KHÔNG nhận từ query).
+        Chỉ trả field an toàn (id/weight/status/timestamp) — KHÔNG có userId/deviceId.
+        Nếu env chưa set → trả `{ success:true, data:[], note }`.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  count: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        weight: { type: number }
+                        status: { type: string, enum: [stable, unstable] }
+                        timestamp: { type: string, format: date-time }
 
   # ─────────────── ADMIN (requireAuth + requireAdmin) ───────────────
   /admin/stats/overview:
