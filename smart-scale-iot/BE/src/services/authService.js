@@ -79,8 +79,7 @@ const getMe = async (userId) => {
   return rest;
 };
 
-// POST /auth/forgot-password — sinh mã 4 số, lưu DB, gửi email.
-// LUÔN trả thành công nếu email tồn tại hay không (không lộ), TRỪ khi vượt rate limit.
+// POST /auth/forgot-password — sinh mã 4 số; luôn trả thành công (không lộ email tồn tại), trừ khi vượt rate limit
 const forgotPassword = async ({ email }) => {
   if (!email) throw new Error('Thiếu email');
   // Giới hạn 3 lần / email / 15 phút (chống spam gửi mail).
@@ -94,8 +93,7 @@ const forgotPassword = async ({ email }) => {
       where: { id: user.id },
       data: { resetCode: code, resetCodeExpiresAt: new Date(Date.now() + RESET_TTL_MS) },
     });
-    // Gửi mail không chặn luồng: nếu MAIL_* chưa cấu hình / Gmail lỗi → log, vẫn trả thành công
-    // (giữ semantics "không lộ email tồn tại"; mã đã lưu DB nên vẫn dùng được).
+    // Mail best-effort: lỗi → log nhưng vẫn trả thành công (mã đã lưu DB, không lộ email tồn tại)
     try {
       await sendResetCode(email, code);
     } catch (e) {

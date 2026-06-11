@@ -1,14 +1,5 @@
-/**
- * MQTT Worker — Message handlers (v4).
- * 5 type chính:
- *   - "weight"      → check claim ticket → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket sau khi consume
- *   - "config_ack"  → ESP32 đã apply config thành công → clear configPendingSince, set configSyncedAt
- *   - "wifi_ack"    → success: clear pending + set synced. fail (rollback): set wifiSyncFailed + log
- *   - "device_log"  → INSERT vào device_logs
- *   - "heartbeat"   → UPDATE devices.lastSeen + status='online'
- *
- * Backward compat: vẫn giữ "config_data" (boot snapshot từ ESP32 cũ).
- */
+// MQTT message handlers — type: weight (ticket→record), config_ack, wifi_ack (rollback),
+// device_log, heartbeat (lastSeen/online); config_data legacy (boot snapshot ESP32 cũ).
 
 const prisma = require('../config/prisma.client');
 const { deviceService } = require('../services');
@@ -79,8 +70,7 @@ const handleWeight = async (data) => {
     `[Worker] Weight saved ${weight}kg ← ${deviceId} (userId=${userId ?? 'guest'}, claimed=${!!ticket})`
   );
 
-  // Gửi email kết quả (best-effort): chỉ khi đã gắn user + lượt ổn định.
-  // KHÔNG await (đỡ chặn message kế) + .catch (mail lỗi không làm rớt handler, record đã lưu).
+  // Email kết quả best-effort (user + stable): không await, .catch để mail lỗi không rớt handler
   const status = weightStatus || 'stable';
   if (userId && status === 'stable') {
     notifyWeighIn(userId, w, timestamp).catch((e) =>

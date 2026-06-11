@@ -1,9 +1,5 @@
-/**
- * Admin service — config/wifi update qua REST + analytics tổng quan hệ thống.
- *
- * Flow config/wifi: REST → DB (eventual consistency) → publish MQTT cmd → ESP32 ACK → Worker update sync col.
- * Analytics: đọc tổng hợp từ weight_records / users / devices / device_logs (admin xem tất cả).
- */
+// Admin service — device config/wifi qua REST + analytics tổng quan hệ thống.
+// Flow sync: REST → DB (authoritative) → publish MQTT cmd → ESP32 ACK → worker update sync col.
 
 const prisma = require('../config/prisma.client');
 const mqttPublisher = require('../lib/mqttPublisher');
@@ -33,7 +29,6 @@ const getDevice = async (deviceId) => {
     },
   });
   if (!device) throw new Error('Device not found');
-  // Normalize offset Int (đề phòng schema cũ là BigInt)
   return { ...device, offset: Number(device.offset) };
 };
 

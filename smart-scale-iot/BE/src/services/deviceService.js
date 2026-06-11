@@ -41,7 +41,7 @@ const getDeviceInfo = async () => {
     name: device.name,
     status: isOnline ? 'online' : 'offline',
     caliFactor: device.caliFactor,
-    offset: Number(device.offset), // BigInt -> Number (bỏ được khi schema v2 đổi offset sang Int)
+    offset: Number(device.offset),
     lastSeen: device.lastSeen,
     createdAt: device.createdAt
   };

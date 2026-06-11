@@ -1,7 +1,4 @@
-/**
- * Worker notifier — gửi email kết quả lượt cân (best-effort).
- * Gọi từ handleWeight (nhánh LIVE) sau khi record đã lưu. Tách riêng để handlers.js gọn.
- */
+// Worker notifier — email kết quả lượt cân (best-effort), gọi từ handleWeight nhánh LIVE sau khi record lưu
 const prisma = require('../config/prisma.client');
 const { sendWeighInNotification } = require('../lib/mailer');
 const { allow } = require('../lib/rateLimiter');

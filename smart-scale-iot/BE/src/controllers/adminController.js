@@ -1,6 +1,4 @@
-/**
- * Admin controller — wire request → adminService (device config + analytics).
- */
+// Admin controller — wire request → adminService (device config + analytics).
 const adminService = require('../services/adminService');
 
 const getDevice = async (req, res, next) => {

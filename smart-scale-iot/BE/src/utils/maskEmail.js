@@ -1,8 +1,4 @@
-/**
- * Mask email cho lock display khi device đang busy.
- * phanduy@gmail.com → phan***@gmail.com
- * Giữ 4 ký tự đầu + *** + domain. Đủ để user nhận ra mình, không leak full email.
- */
+// Mask email khi device busy: phanduy@gmail.com → phan***@gmail.com (4 ký tự đầu + domain, không leak full)
 const maskEmail = (email) => {
   if (!email || typeof email !== 'string') return '***';
   const atIdx = email.indexOf('@');

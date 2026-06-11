@@ -1,6 +1,4 @@
-/**
- * Claim controller — chỉ format request/response, logic ở claimService.
- */
+// Claim controller — chỉ format request/response, logic ở claimService.
 const claimService = require('../services/claimService');
 
 const getAvailability = async (req, res, next) => {

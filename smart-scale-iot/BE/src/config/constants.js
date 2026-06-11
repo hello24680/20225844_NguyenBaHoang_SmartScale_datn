@@ -1,7 +1,4 @@
-/**
- * Hằng số dùng chung cho Backend.
- * Gom các giá trị hay bị hardcode rải rác về 1 nơi.
- */
+// Hằng số dùng chung cho Backend — gom giá trị hay bị hardcode rải rác về 1 nơi.
 
 // Calibration factor mặc định của loadcell HX711 (khớp default trong schema.prisma)
 const DEFAULT_CALI_FACTOR = 20498.12;

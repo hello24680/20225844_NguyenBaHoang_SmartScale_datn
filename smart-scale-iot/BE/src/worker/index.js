@@ -1,12 +1,4 @@
-/**
- * MQTT Worker — entry point.
- * Tiến trình độc lập với Express:
- *   - Connect MQTT broker
- *   - Subscribe scale_v1/+/data
- *   - Dispatch theo data.type → handlers.js
- *
- * Chạy: npm run worker (production) hoặc npm run dev:worker (nodemon)
- */
+// MQTT Worker (tiến trình riêng, chạy: npm run worker) — subscribe scale_v1/+/data, dispatch theo data.type
 
 require('dotenv').config();
 const mqtt = require('mqtt');

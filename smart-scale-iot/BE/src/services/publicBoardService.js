@@ -1,9 +1,6 @@
 const prisma = require('../config/prisma.client');
 
-/**
- * N lượt cân MỚI NHẤT của 1 thiết bị. Số thứ tự lấy THẲNG từ database = `id`
- * (autoincrement, duy nhất — không tự tính/đếm). CHỈ trả field an toàn (ẩn cá nhân: không userId/device).
- */
+// N lượt cân mới nhất của 1 thiết bị — STT lấy thẳng từ `id` DB; chỉ trả field an toàn (không userId/device)
 const getRecentBoard = async (deviceId, limit = 20) => {
   const rows = await prisma.weightRecord.findMany({
     where: { deviceId },

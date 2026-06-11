@@ -9,7 +9,6 @@ const mqttPublisher = require('./lib/mqttPublisher');
 
 const PORT = process.env.PORT || 6767;
 
-// Create Express app
 const app = express();
 
 // Middlewares
@@ -41,7 +40,6 @@ app.use(API_PREFIX, routes);
 // Error handler (must be last)
 app.use(errorHandler);
 
-// Test kết nối database
 const testDatabaseConnection = async () => {
   try {
     await prisma.$connect();
@@ -52,16 +50,13 @@ const testDatabaseConnection = async () => {
   }
 };
 
-// Start server
 const startServer = async () => {
   try {
-    // Test database
     await testDatabaseConnection();
 
     // Init MQTT publisher (publish-only, for admin REST → ESP32 cmd)
     mqttPublisher.init();
 
-    // Start HTTP server
     app.listen(PORT, () => {
       console.log('');
       console.log('═══════════════════════════════════════════');
