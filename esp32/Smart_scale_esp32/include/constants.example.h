@@ -37,9 +37,7 @@
 #define MQTT_PASSWORD           "YOUR_MQTT_PASSWORD"   // <-- điền mật khẩu MQTT
 
 // ===== WEIGHING SETTINGS =====
-#define TARE_COUNTDOWN_SEC  5           // Countdown time for user to clear scale (5 seconds)
 #define WEIGHT_SAMPLES      10          // Number of samples to average for each reading (increased for stability)
-#define STABILIZATION_TIME  3000        // Time to wait for scale stabilization after placing item (ms)
 
 // ===== AUTO-DETECT WEIGHING (F-CORE-01) =====
 #define WEIGHT_THRESHOLD_KG    0.5f     // ngưỡng phát hiện có vật/người (cũng = MIN hợp lệ)
