@@ -17,11 +17,8 @@ const getTransporter = () => {
   return transporter;
 };
 
-// Gửi mã đặt lại mật khẩu (4 chữ số, hết hạn 5 phút) tới email người dùng.
-const sendResetCode = async (email, code) => {
-  const from = process.env.MAIL_FROM || `Smart Scale <${process.env.MAIL_USER}>`;
-  // Layout dạng table + inline style để render ổn định trên Gmail/Outlook.
-  const html = `
+// Template email mã 4 số dùng chung (đặt lại mật khẩu + đăng ký) — table + inline style cho Gmail/Outlook.
+const buildCodeEmailHtml = ({ intro, code }) => `
   <div style="margin:0;padding:0;background-color:#f3f4f6;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f3f4f6;padding:24px 0;">
       <tr><td align="center">
@@ -34,7 +31,7 @@ const sendResetCode = async (email, code) => {
           </td></tr>
           <tr><td align="center" style="padding:16px 36px 0;">
             <p style="margin:0;font-size:15px;line-height:1.6;color:#6b7280;">
-              Mã xác thực để đặt lại mật khẩu của bạn đã được tạo.<br/>
+              ${intro}<br/>
               Hãy dùng mã dưới đây để tiếp tục.
             </p>
           </td></tr>
@@ -58,11 +55,26 @@ const sendResetCode = async (email, code) => {
       </td></tr>
     </table>
   </div>`;
+
+// Gửi mã đặt lại mật khẩu (4 chữ số, hết hạn 5 phút).
+const sendResetCode = async (email, code) => {
+  const from = process.env.MAIL_FROM || `Smart Scale <${process.env.MAIL_USER}>`;
   await getTransporter().sendMail({
     from,
     to: email,
     subject: '【Smart Scale】Mã xác thực đặt lại mật khẩu',
-    html,
+    html: buildCodeEmailHtml({ intro: 'Mã xác thực để đặt lại mật khẩu của bạn đã được tạo.', code }),
+  });
+};
+
+// Gửi mã xác thực email khi đăng ký tài khoản (4 chữ số, hết hạn 5 phút).
+const sendRegisterCode = async (email, code) => {
+  const from = process.env.MAIL_FROM || `Smart Scale <${process.env.MAIL_USER}>`;
+  await getTransporter().sendMail({
+    from,
+    to: email,
+    subject: '【Smart Scale】Mã xác thực đăng ký tài khoản',
+    html: buildCodeEmailHtml({ intro: 'Mã xác thực để đăng ký tài khoản Smart Scale của bạn đã được tạo.', code }),
   });
 };
 
@@ -127,4 +139,4 @@ const sendWeighInNotification = async (email, { name, weight, timestamp }) => {
   });
 };
 
-module.exports = { sendResetCode, sendWeighInNotification };
+module.exports = { sendResetCode, sendRegisterCode, sendWeighInNotification };

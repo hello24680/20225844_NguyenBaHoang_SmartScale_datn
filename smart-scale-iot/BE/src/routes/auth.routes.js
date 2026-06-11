@@ -4,6 +4,7 @@ const { requireAuth } = require('../middlewares/auth.middleware');
 
 const router = express.Router();
 
+router.post('/send-register-code', authController.sendRegisterCode);
 router.post('/register', authController.register);
 router.post('/login', authController.login);
 router.post('/logout', authController.logout);

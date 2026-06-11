@@ -1,15 +1,18 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const prisma = require('../config/prisma.client');
-const { sendResetCode } = require('../lib/mailer');
+const { sendResetCode, sendRegisterCode: sendRegisterCodeMail } = require('../lib/mailer');
 const { allow } = require('../lib/rateLimiter');
 const { hashPassword, verifyPassword } = require('../lib/password');
+const codeStore = require('../lib/codeStore');
 
 const EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
 const RESET_TTL_MS = 5 * 60 * 1000;          // 5 phút mã sống
 const RESET_MAX_REQUESTS = 3;                // tối đa 3 lần gửi mã
 const RESET_WINDOW_MS = 15 * 60 * 1000;      // trong 15 phút / mỗi email
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const signToken = (user) => jwt.sign(
   { userId: user.id, role: user.role },
@@ -24,9 +27,29 @@ const sanitize = (user) => ({
   role: user.role
 });
 
-const register = async ({ email, password, name }) => {
+// POST /auth/send-register-code — kiểm định dạng + chưa tồn tại rồi mới gửi mã (mã sống trong codeStore, account CHƯA tạo).
+const sendRegisterCode = async ({ email }) => {
+  if (!email) throw new Error('Thiếu email');
+  if (!EMAIL_RE.test(email)) throw new Error('Email không hợp lệ');
+  if (!allow(`regcode:${email.toLowerCase()}`, RESET_MAX_REQUESTS, RESET_WINDOW_MS)) {
+    throw new Error('Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau ít phút.');
+  }
+  const exists = await prisma.user.findUnique({ where: { email } });
+  if (exists) throw new Error('Email đã được đăng ký');
+
+  const code = String(crypto.randomInt(1000, 10000)); // 1000..9999 (4 chữ số)
+  codeStore.set(email, code, RESET_TTL_MS);
+  // Khác forgot-password: mail lỗi phải báo user (không có mã thì không đăng ký được).
+  await sendRegisterCodeMail(email, code);
+  return { sent: true };
+};
+
+const register = async ({ email, password, name, code }) => {
   if (!email || !password || !name) {
     throw new Error('Thiếu email, password hoặc name');
+  }
+  if (!EMAIL_RE.test(email)) {
+    throw new Error('Email không hợp lệ');
   }
   if (password.length < 6) {
     throw new Error('Mật khẩu phải ≥ 6 ký tự');
@@ -37,10 +60,17 @@ const register = async ({ email, password, name }) => {
     throw new Error('Email đã được đăng ký');
   }
 
+  // OTP xác thực email (gửi qua /auth/send-register-code) — chứng minh email có thật trước khi tạo account
+  if (!code) throw new Error('Thiếu mã xác nhận email');
+  const entry = codeStore.get(email);
+  if (!entry) throw new Error('Mã xác nhận đã hết hạn hoặc chưa được gửi');
+  if (entry.code !== String(code)) throw new Error('Mã xác nhận không đúng');
+
   const passwordHash = await hashPassword(password);
   const user = await prisma.user.create({
     data: { email, passwordHash, name, role: 'user' }
   });
+  codeStore.consume(email);
 
   return { token: signToken(user), user: sanitize(user) };
 };
@@ -135,4 +165,4 @@ const resetPassword = async ({ email, code, newPassword }) => {
   return { reset: true };
 };
 
-module.exports = { register, login, getMe, forgotPassword, verifyResetCode, resetPassword };
+module.exports = { sendRegisterCode, register, login, getMe, forgotPassword, verifyResetCode, resetPassword };

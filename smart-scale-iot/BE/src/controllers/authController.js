@@ -1,6 +1,16 @@
 const authService = require('../services/authService');
 
-// POST /api/v1/auth/register — body { email, password, name }
+// POST /api/v1/auth/send-register-code — body { email }
+const sendRegisterCode = async (req, res) => {
+  try {
+    await authService.sendRegisterCode(req.body);
+    res.json({ success: true, message: 'Mã xác nhận đã được gửi tới email của bạn.' });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// POST /api/v1/auth/register — body { email, password, name, code }
 const register = async (req, res, next) => {
   try {
     const { token, user } = await authService.register(req.body);
@@ -65,4 +75,4 @@ const resetPassword = async (req, res) => {
   }
 };
 
-module.exports = { register, login, logout, me, forgotPassword, verifyResetCode, resetPassword };
+module.exports = { sendRegisterCode, register, login, logout, me, forgotPassword, verifyResetCode, resetPassword };
