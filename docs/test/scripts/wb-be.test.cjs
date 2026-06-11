@@ -13,6 +13,7 @@ const { requireAuth, requireAdmin } = beRequire('./src/middlewares/auth.middlewa
 const prisma = beRequire('./src/config/prisma.client');
 const { handleWeight } = beRequire('./src/worker/handlers');
 const authService = beRequire('./src/services/authService');
+const codeStore = beRequire('./src/lib/codeStore');
 
 const DEV = 'wbtest000001';
 const REG_EMAIL = 'wb-reg@example.test';
@@ -122,18 +123,48 @@ async function cleanup() {
   live = await prisma.weightRecord.findFirst({ where: { deviceId: DEV, seq: null }, orderBy: { id: 'desc' } });
   ok('WB-BE-04c', 'ticket het han -> guest', live.userId === null);
 
-  // ── WB-BE-05: register — 4 nhánh ──
+  // ── WB-BE-05: register — 8 nhánh (validate + OTP) ──
   let threw = '';
   try { await authService.register({ email: REG_EMAIL, password: '12345', name: 'X' }); } catch (e) { threw = e.message; }
   ok('WB-BE-05a', 'password 5 ky tu (bien min-1) -> throw', /6 ký tự/.test(threw));
   threw = '';
   try { await authService.register({ email: REG_EMAIL, password: '123456' }); } catch (e) { threw = e.message; }
   ok('WB-BE-05b', 'thieu name -> throw "Thieu"', /Thiếu/.test(threw));
-  const reg = await authService.register({ email: REG_EMAIL, password: '123456', name: 'WB Reg' });
-  ok('WB-BE-05c', 'password 6 ky tu (bien min) -> tao OK, role=user', !!reg.token && reg.user.role === 'user');
+  threw = '';
+  try { await authService.register({ email: 'khong-phai-email', password: '123456', name: 'X' }); } catch (e) { threw = e.message; }
+  ok('WB-BE-05c', 'email sai dinh dang -> throw "khong hop le" (va BB-05)', /không hợp lệ/.test(threw));
   threw = '';
   try { await authService.register({ email: REG_EMAIL, password: '123456', name: 'WB Reg' }); } catch (e) { threw = e.message; }
-  ok('WB-BE-05d', 'email trung -> throw "da dang ky"', /đã được đăng ký/.test(threw));
+  ok('WB-BE-05d', 'thieu ma OTP -> throw "Thieu ma"', /Thiếu mã/.test(threw));
+  threw = '';
+  try { await authService.register({ email: REG_EMAIL, password: '123456', name: 'WB Reg', code: '9999' }); } catch (e) { threw = e.message; }
+  ok('WB-BE-05e', 'chua gui ma bao gio -> throw "het han hoac chua duoc gui"', /hết hạn hoặc chưa/.test(threw));
+  codeStore.set(REG_EMAIL, '4321', 300000);
+  threw = '';
+  try { await authService.register({ email: REG_EMAIL, password: '123456', name: 'WB Reg', code: '9999' }); } catch (e) { threw = e.message; }
+  ok('WB-BE-05f', 'ma sai -> throw "khong dung"', /không đúng/.test(threw));
+  const reg = await authService.register({ email: REG_EMAIL, password: '123456', name: 'WB Reg', code: '4321' });
+  ok('WB-BE-05g', 'password 6 ky tu (bien min) + ma dung -> tao OK, ma bi consume',
+    !!reg.token && reg.user.role === 'user' && codeStore.get(REG_EMAIL) === null);
+  threw = '';
+  try { await authService.register({ email: REG_EMAIL, password: '123456', name: 'WB Reg', code: '4321' }); } catch (e) { threw = e.message; }
+  ok('WB-BE-05h', 'email trung -> throw "da dang ky" (truoc check ma)', /đã được đăng ký/.test(threw));
+
+  // ── WB-BE-08: sendRegisterCode — 4 nhánh KHÔNG gửi mail thật (chặn trước bước mail) ──
+  threw = '';
+  try { await authService.sendRegisterCode({}); } catch (e) { threw = e.message; }
+  ok('WB-BE-08a', 'thieu email -> throw "Thieu email"', /Thiếu email/.test(threw));
+  threw = '';
+  try { await authService.sendRegisterCode({ email: 'khong-phai-email' }); } catch (e) { threw = e.message; }
+  ok('WB-BE-08b', 'email sai dinh dang -> throw "khong hop le"', /không hợp lệ/.test(threw));
+  threw = '';
+  try { await authService.sendRegisterCode({ email: USER_EMAIL }); } catch (e) { threw = e.message; }
+  ok('WB-BE-08c', 'email da ton tai -> throw "da dang ky" (khong gui mail)', /đã được đăng ký/.test(threw));
+  await authService.sendRegisterCode({ email: USER_EMAIL }).catch(() => {});
+  await authService.sendRegisterCode({ email: USER_EMAIL }).catch(() => {});
+  threw = '';
+  try { await authService.sendRegisterCode({ email: USER_EMAIL }); } catch (e) { threw = e.message; }
+  ok('WB-BE-08d', 'lan 4 trong 15 phut -> throw rate-limit', /quá nhiều lần/.test(threw));
 
   // ── WB-BE-06: forgotPassword — nhánh rate limit (email khong ton tai -> khong gui mail that) ──
   const s1 = await authService.forgotPassword({ email: RL_EMAIL });

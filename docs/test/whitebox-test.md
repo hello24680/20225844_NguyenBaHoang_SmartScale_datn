@@ -4,9 +4,9 @@
 >
 > **Cách chạy:** `node docs/test/scripts/wb-be.test.cjs` và `node docs/test/scripts/wb-fe.test.mjs` (từ thư mục gốc repo). Script chạm DB thật bằng dữ liệu test riêng (`wbtest000001`, `wb-*@example.test`) và **tự dọn** khi xong.
 >
-> **Lần chạy 12/06/2026: BE 25/25 + FE 17/17 = 42/42 PASS.** Ca firmware (WB-FW-*) cần phần cứng — chạy tay cùng đợt U-FW.
+> **Lần chạy 12/06/2026 (sau khi thêm OTP đăng ký): BE 33/33 + FE 17/17 = 50/50 PASS.** Ca firmware (WB-FW-*) cần phần cứng — chạy tay cùng đợt U-FW.
 
-## 1. Backend — `docs/test/scripts/wb-be.test.cjs` (25 assertion)
+## 1. Backend — `docs/test/scripts/wb-be.test.cjs` (33 assertion)
 
 | Mã | Hàm / file | Nhánh được phủ | Kỳ vọng | Kết quả |
 |----|-----------|----------------|---------|---------|
@@ -14,7 +14,8 @@
 | WB-BE-02 (a–b) | `handleWeight` — guard đầu hàm | Thiếu `deviceId` → return sớm; `weight` NaN → return TRƯỚC upsert device | Không tạo device/record nào | ✅ 2/2 Pass (12/06) |
 | WB-BE-03 (a–d) | `handleWeight` — nhánh replay (`seq` có mặt) | Tạo record guest; lặp cùng `(deviceId, seq)` → upsert bỏ qua; `offlineSec=7200` → backdate đúng 2h; **biên `offlineSec=0`** → đi nhánh realtime (`> 0` là so sánh chặt) | 1 record/lần; idempotent; lệch đúng 7200s; timestamp ≈ now | ✅ 4/4 Pass (12/06) — backdate lệch đo được 7200s |
 | WB-BE-04 (a–c) | `handleWeight` — nhánh live (không `seq`) | Không ticket → guest; ticket còn hạn → gắn `userId` + ticket bị xoá trong transaction; ticket HẾT HẠN (`expiresAt < now`) → coi như không có | userId null / userId đúng + ticket consumed / userId null | ✅ 3/3 Pass (12/06) |
-| WB-BE-05 (a–d) | `authService.register` | 4 nhánh: password 5 ký tự (**biên min−1**) · thiếu name · password 6 ký tự (**biên min**) · email trùng | throw "≥ 6 ký tự" / throw "Thiếu" / tạo OK role=user / throw "đã được đăng ký" | ✅ 4/4 Pass (12/06) |
+| WB-BE-05 (a–h) | `authService.register` (có OTP) | 8 nhánh: password 5 ký tự (**biên min−1**) · thiếu name · email sai định dạng · thiếu mã OTP · chưa từng gửi mã · mã sai · password 6 ký tự (**biên min**) + mã đúng · email trùng (check TRƯỚC mã) | throw "≥ 6" / "Thiếu" / "không hợp lệ" / "Thiếu mã" / "hết hạn hoặc chưa" / "không đúng" / tạo OK + mã bị consume / "đã được đăng ký" | ✅ 8/8 Pass (12/06) |
+| WB-BE-08 (a–d) | `authService.sendRegisterCode` | 4 nhánh chặn TRƯỚC bước gửi mail (không gửi mail thật): thiếu email · sai định dạng · email đã tồn tại · lần 4/15phút | throw "Thiếu email" / "không hợp lệ" / "đã được đăng ký" / rate-limit | ✅ 4/4 Pass (12/06) |
 | WB-BE-06 | `authService.forgotPassword` — nhánh rate limit | 3 lần/15phút/email: lần 1–3 qua, lần 4 bị chặn (dùng email không tồn tại → không gửi mail thật) | 3×`{sent:true}` rồi throw "quá nhiều lần" | ✅ Pass (12/06) |
 | WB-BE-07 (a–d) | `verifyResetCode` / `resetPassword` | Mã sai · mã đúng còn hạn · newPassword <6 (check TRƯỚC check mã) · mã hết hạn | throw "không đúng" / `{valid:true}` / throw "≥ 6" / throw "hết hạn" | ✅ 4/4 Pass (12/06) |
 

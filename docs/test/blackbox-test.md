@@ -4,17 +4,21 @@
 >
 > **Cách chạy:** `node docs/test/scripts/bb-api.test.cjs` (từ thư mục gốc repo; cần mạng + `BE/.env`). Dữ liệu test riêng (`bbdev*`, `bb-*@example.test`) — **tự dọn** khi xong, không đụng dữ liệu thật.
 >
-> **Lần chạy 12/06/2026: 32/33 PASS — 1 FAIL là lỗi thật tìm được (BB-05, xem cuối file).**
+> **Lần chạy 1 (12/06/2026, production): 32/33 PASS — 1 FAIL là lỗi thật (BB-05).**
+> **Lần chạy 2 (12/06/2026, BE local sau khi thêm OTP đăng ký): 36/36 PASS** — BB-05 đã được vá trong tính năng OTP; chạy lại trên production sau khi redeploy BE.
 
-## 1. Đăng ký `POST /auth/register` — biên độ dài mật khẩu (min = 6)
+## 1. Đăng ký `POST /auth/register` + `POST /auth/send-register-code` — biên mật khẩu (min = 6) + OTP
 
 | Mã | Phân vùng / biên | Đầu vào | Kỳ vọng (spec) | Kết quả |
 |----|------------------|---------|----------------|---------|
 | BB-01 | Biên min−1 | password 5 ký tự | 400 | ✅ Pass (12/06) |
-| BB-02 | Vùng hợp lệ | email mới + password 8 + name | 201, token, role=user | ✅ Pass (12/06) |
+| BB-02 | Hợp lệ nhưng thiếu mã OTP | email mới + password 8 + name, không `code` | 400 "Thiếu mã" (happy-path 201 cần mã từ email thật → kiểm ở WB-BE-05g + chạy tay) | ✅ Pass (12/06, local) |
 | BB-03 | Email đã tồn tại | đăng ký lại cùng email | 400 | ✅ Pass (12/06) |
 | BB-04 | Thiếu trường bắt buộc | không có email | 400 | ✅ Pass (12/06) |
-| BB-05 | Email sai định dạng | `bb-khong-phai-email` | 400 | ❌ **FAIL — trả 201** (xem mục Phát hiện) |
+| BB-05 | Email sai định dạng | `bb-khong-phai-email` | 400 | ❌ lần 1: trả 201 → ✅ **Pass lần 2** (vá trong OTP) |
+| BB-34 | send-code email sai định dạng | `bb-khong-phai-email` | 400 | ✅ Pass (12/06, local) |
+| BB-35 | send-code email đã tồn tại | email user có sẵn | 400 (không gửi mail) | ✅ Pass (12/06, local) |
+| BB-36 | Mã OTP chưa từng gửi | register với `code: '0000'` | 400 hết hạn/chưa gửi | ✅ Pass (12/06, local) |
 
 ## 2. Đăng nhập `POST /auth/login` + `GET /auth/me`
 
@@ -73,12 +77,13 @@
 
 | Mã | Kịch bản | Kỳ vọng | Kết quả |
 |----|----------|---------|---------|
-| BB-UI-01 | Form đăng ký nhập email sai định dạng | FE chặn ngay (input type email + validate) — vì vậy BB-05 khó bị kích hoạt từ UI | ⏳ chờ trình duyệt |
+| BB-UI-01 | Form đăng ký nhập email sai định dạng | FE chặn ngay (input type email + validate) | ⏳ chờ trình duyệt |
 | BB-UI-02 | Quét QR claim bằng điện thoại sau khi xoay mã | QR cũ → trang báo mã hết hiệu lực (410) | ⏳ chờ fallback nginx + re-upload dist |
+| BB-UI-03 | Đăng ký trọn luồng OTP với email thật | Bấm "Gửi mã" → mail về trong ~5s → nhập mã 4 số → tạo tài khoản, vào Dashboard; nút gửi đếm ngược 60s | ⏳ chờ trình duyệt + email thật |
 
 ## Phát hiện qua kiểm thử hộp đen
 
-**BB-05 — BE không kiểm tra định dạng email khi đăng ký** (`authService.register` chỉ check tồn tại + độ dài password). Gọi API trực tiếp với email `bb-khong-phai-email` vẫn tạo tài khoản (201). Mức độ: thấp — UI chặn từ FE, kẻ gọi thẳng API chỉ tự hại mình (không nhận được mail). Hướng xử lý: thêm 1 regex check trong `authService.register`. → Đã ghi vào work-list (việc Phụ).
+**BB-05 — BE không kiểm tra định dạng email khi đăng ký** (phát hiện lần chạy 1). Gọi API trực tiếp với email `bb-khong-phai-email` vẫn tạo tài khoản (201) dù UI chặn từ FE. → **ĐÃ VÁ (12/06)** trong tính năng OTP đăng ký: regex định dạng ở cả `send-register-code` lẫn `register`, và đăng ký giờ bắt buộc mã OTP gửi qua email — email không thật thì không nhận được mã, không thể tạo tài khoản. Xác nhận bằng lần chạy 2: BB-05/34/35/36 đều Pass.
 
 ## Ghi chú
 - Hộp đen ở đây chạy trên **production thật** nên kết quả bao luôn: nginx cắt prefix `/scale`, PM2 giữ 2 process sống, worker subscribe đúng topic.

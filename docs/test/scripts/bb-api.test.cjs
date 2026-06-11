@@ -11,7 +11,8 @@ beRequire('dotenv').config({ path: path.join(BE, '.env') });
 const prisma = beRequire('./src/config/prisma.client');
 const mqtt = beRequire('mqtt');
 
-const API = 'https://api.toolhub.app/scale/api/v1';
+// Mặc định đánh production; BE đổi chưa redeploy thì chạy local: $env:BB_API='http://localhost:6767/api/v1'
+const API = process.env.BB_API || 'https://api.toolhub.app/scale/api/v1';
 const U1 = 'bb-user1@example.test';
 const PW = 'matkhau6';
 const DEV = 'bbdev0000001';   // fixture claim + weights
@@ -50,22 +51,33 @@ async function cleanup() {
 (async () => {
   await cleanup();
 
-  // ── ĐĂNG KÝ: phân vùng + biên độ dài mật khẩu (min=6) ──
-  let r = await api('POST', '/auth/register', { body: { email: U1, password: '12345', name: 'BB' } });
+  // Fixture: register giờ cần OTP qua email thật → happy-path 201 kiểm ở white-box (WB-BE-05g)
+  // + chạy tay; ở đây tạo user qua prisma để test các phần sau qua API.
+  const { hashPassword } = beRequire('./src/lib/password');
+  await prisma.user.create({ data: { email: U1, passwordHash: await hashPassword(PW), name: 'BB User 1' } });
+
+  // ── ĐĂNG KÝ: phân vùng + biên độ dài mật khẩu (min=6) + OTP ──
+  let r = await api('POST', '/auth/register', { body: { email: 'bb-user2@example.test', password: '12345', name: 'BB' } });
   ok('BB-01', 'password 5 ky tu (bien min-1) -> 400', r.status === 400);
-  r = await api('POST', '/auth/register', { body: { email: U1, password: PW, name: 'BB User 1' } });
-  const token = r.json?.data?.token;
-  ok('BB-02', 'du lieu hop le (password 8) -> 201 + token + role user', r.status === 201 && !!token && r.json.data.user.role === 'user');
-  r = await api('POST', '/auth/register', { body: { email: U1, password: PW, name: 'BB' } });
+  r = await api('POST', '/auth/register', { body: { email: 'bb-user2@example.test', password: PW, name: 'BB User 2' } });
+  ok('BB-02', 'du lieu hop le NHUNG thieu ma OTP -> 400', r.status === 400 && /mã/i.test(r.json?.message || ''));
+  r = await api('POST', '/auth/register', { body: { email: U1, password: PW, name: 'BB', code: '0000' } });
   ok('BB-03', 'email trung -> 400', r.status === 400);
   r = await api('POST', '/auth/register', { body: { password: PW, name: 'BB' } });
   ok('BB-04', 'thieu email -> 400', r.status === 400);
   r = await api('POST', '/auth/register', { body: { email: 'bb-khong-phai-email', password: PW, name: 'BB' } });
-  ok('BB-05', 'email sai dinh dang -> KY VONG 400 (spec)', r.status === 400, `thuc te=${r.status}`);
+  ok('BB-05', 'email sai dinh dang -> 400', r.status === 400, `thuc te=${r.status}`);
+  r = await api('POST', '/auth/send-register-code', { body: { email: 'bb-khong-phai-email' } });
+  ok('BB-34', 'send-register-code email sai dinh dang -> 400', r.status === 400);
+  r = await api('POST', '/auth/send-register-code', { body: { email: U1 } });
+  ok('BB-35', 'send-register-code email da ton tai -> 400 (khong gui mail)', r.status === 400);
+  r = await api('POST', '/auth/register', { body: { email: 'bb-user2@example.test', password: PW, name: 'BB', code: '0000' } });
+  ok('BB-36', 'ma OTP chua tung gui -> 400 het han/chua gui', r.status === 400);
 
   // ── ĐĂNG NHẬP: phân vùng đúng/sai/thiếu ──
   r = await api('POST', '/auth/login', { body: { email: U1, password: PW } });
-  ok('BB-06', 'dung email + password -> 200 + token', r.status === 200 && !!r.json?.data?.token);
+  const token = r.json?.data?.token;
+  ok('BB-06', 'dung email + password -> 200 + token', r.status === 200 && !!token);
   r = await api('POST', '/auth/login', { body: { email: U1, password: 'saimatkhau' } });
   ok('BB-07', 'sai password -> 401, message khong lo email ton tai', r.status === 401);
   r = await api('POST', '/auth/login', { body: { email: 'bb-khongco@example.test', password: PW } });
