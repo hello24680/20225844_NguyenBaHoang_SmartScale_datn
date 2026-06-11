@@ -145,10 +145,10 @@ security:
 
 paths:
   # ─────────────── AUTH ───────────────
-  /auth/register:
+  /auth/send-register-code:
     post:
       tags: [Auth]
-      summary: Đăng ký tài khoản
+      summary: Gửi mã OTP 4 số xác thực email đăng ký (hết hạn 5 phút, tối đa 3 lần/15 phút)
       security: []
       requestBody:
         required: true
@@ -156,14 +156,31 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password, name]
+              required: [email]
+              properties: { email: { type: string, format: email } }
+      responses:
+        '200': { description: Đã gửi mã tới email }
+        '400': { description: Email sai định dạng / đã được đăng ký / vượt giới hạn gửi }
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Đăng ký tài khoản (cần mã OTP từ /auth/send-register-code)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name, code]
               properties:
-                email: { type: string }
+                email: { type: string, format: email }
                 password: { type: string, minLength: 6 }
                 name: { type: string }
+                code: { type: string, description: Mã OTP 4 số đã gửi tới email }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '400': { description: Email đã tồn tại / dữ liệu sai }
+        '400': { description: Email đã tồn tại / dữ liệu sai / mã OTP sai hoặc hết hạn }
   /auth/login:
     post:
       tags: [Auth]
