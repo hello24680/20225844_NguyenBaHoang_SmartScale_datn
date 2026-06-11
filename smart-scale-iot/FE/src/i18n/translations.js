@@ -59,6 +59,11 @@ export const translations = {
     'auth.sendResetCode': 'Send reset code',
     'auth.sendCodeFailed': 'Failed to send code',
     'auth.codeSentToast': 'A verification code has been sent to your email',
+    'auth.regCode': 'Email verification code',
+    'auth.sendCode': 'Send code',
+    'auth.resendIn': 'Resend ({s}s)',
+    'auth.codeRequired': 'Enter the 4-digit code sent to your email',
+    'auth.emailFirst': 'Enter a valid email first',
 
     // dashboard
     'dash.latestWeight': 'Latest Weight',
@@ -402,6 +407,11 @@ export const translations = {
     'auth.sendResetCode': 'Gửi mã đặt lại',
     'auth.sendCodeFailed': 'Gửi mã thất bại',
     'auth.codeSentToast': 'Đã gửi mã xác nhận tới email của bạn',
+    'auth.regCode': 'Mã xác nhận email',
+    'auth.sendCode': 'Gửi mã',
+    'auth.resendIn': 'Gửi lại ({s}s)',
+    'auth.codeRequired': 'Nhập mã 4 số đã gửi tới email của bạn',
+    'auth.emailFirst': 'Nhập email hợp lệ trước đã',
 
     'dash.latestWeight': 'Cân mới nhất',
     'dash.updatedAt': 'Cập nhật lúc {time}',

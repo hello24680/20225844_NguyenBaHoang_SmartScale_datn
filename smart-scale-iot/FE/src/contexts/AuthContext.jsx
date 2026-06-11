@@ -36,8 +36,8 @@ export const AuthProvider = ({ children }) => {
     await refreshUser();  // /login chỉ trả user rút gọn (không info) → lấy đủ avatar/cover từ /me để sidebar có ảnh ngay
   };
 
-  const register = async (email, password, name) => {
-    const { token, user } = await apiClient.post('/api/v1/auth/register', { email, password, name });
+  const register = async (email, password, name, code) => {
+    const { token, user } = await apiClient.post('/api/v1/auth/register', { email, password, name, code });
     setAuthToken(token);
     setUser(user);
     await refreshUser();  // đồng bộ shape đầy đủ (info) như init/login
