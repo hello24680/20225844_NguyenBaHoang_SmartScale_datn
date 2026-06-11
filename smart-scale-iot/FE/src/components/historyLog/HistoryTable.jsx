@@ -1,4 +1,3 @@
-import React from 'react';
 import { Trash2, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { Icon } from '../Icon';
 import { ScaleStatus } from '../../constants/scaleConstants';

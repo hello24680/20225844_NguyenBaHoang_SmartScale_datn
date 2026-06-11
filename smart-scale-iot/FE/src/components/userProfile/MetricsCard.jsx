@@ -1,4 +1,3 @@
-import React from 'react';
 import { Icon } from '../Icon';
 import { usePreferences } from '../../hooks/usePreferences';
 import { formatDate } from '../../utils/weightUtils';

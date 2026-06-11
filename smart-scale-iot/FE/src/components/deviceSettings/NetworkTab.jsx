@@ -1,4 +1,3 @@
-import React from 'react';
 import { Icon } from '../Icon';
 import { ConfigStatus } from '../../constants/scaleConstants';
 import { usePreferences } from '../../hooks/usePreferences';

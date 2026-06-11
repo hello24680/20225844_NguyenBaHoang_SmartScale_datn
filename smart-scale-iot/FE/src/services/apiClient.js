@@ -41,7 +41,6 @@ export const apiClient = {
 export const apiClientRaw = {
   get:    (endpoint, opts)        => instance.get(endpoint, opts).then((r) => r.data),
   post:   (endpoint, body, opts)  => instance.post(endpoint, body, opts).then((r) => r.data),
-  put:    (endpoint, body, opts)  => instance.put(endpoint, body, opts).then((r) => r.data),
   delete: (endpoint, opts)        => instance.delete(endpoint, opts).then((r) => r.data),
 };
 

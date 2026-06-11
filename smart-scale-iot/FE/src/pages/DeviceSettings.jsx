@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { deviceService } from '../services/deviceService';
 import { adminService } from '../services/adminService';
 import { usePreferences } from '../hooks/usePreferences';

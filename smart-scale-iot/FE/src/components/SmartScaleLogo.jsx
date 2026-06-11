@@ -22,19 +22,3 @@ export function SmartScaleMark({ size = 28, className = '', title = 'Smart Scale
     </svg>
   );
 }
-
-// Lockup ngang: mark trong chip + chữ "Smart Scale"; nơi đã có text riêng thì dùng <SmartScaleMark/>.
-export function SmartScaleLogo({ size = 28, className = '', ...rest }) {
-  return (
-    <div className={`flex items-center gap-2 ${className}`} {...rest}>
-      <span className="bg-primary/10 text-primary rounded-lg p-2 inline-flex">
-        <SmartScaleMark size={size} />
-      </span>
-      <span className="text-lg font-bold tracking-tight text-gray-900 dark:text-white">
-        Smart <span className="text-primary">Scale</span>
-      </span>
-    </div>
-  );
-}
-
-export default SmartScaleLogo;

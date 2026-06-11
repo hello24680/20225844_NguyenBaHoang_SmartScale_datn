@@ -11,7 +11,6 @@ import { PreferencesProvider } from './contexts/PreferencesContext';
 import { useAuth } from './hooks/useAuth';
 import { usePreferences } from './hooks/usePreferences';
 import { weightService } from './services/weightService';
-import { deviceService } from './services/deviceService';
 
 const POLL_INTERVAL_MS = 60000; // 1 phút (nút "Làm mới" để cập nhật ngay khi cần)
 const CHROMELESS_PATHS = ['/board']; // trang full màn hình (TV), không Sidebar dù đã đăng nhập
@@ -27,9 +26,6 @@ function AppContent() {
   }, [location.pathname]);
 
   const [history, setHistory] = useState([]);
-  const [deviceInfo, setDeviceInfo] = useState({
-    deviceId: '', name: '', status: 'Offline', lastSync: 0, caliFactor: 0, offset: 0
-  });
   const [lastUpdated, setLastUpdated] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const { unit, setUnit } = usePreferences();
@@ -39,8 +35,6 @@ function AppContent() {
     try {
       const historyData = await weightService.getHistory();
       setHistory(historyData);
-      const deviceData = await deviceService.getInfo();
-      setDeviceInfo(deviceData);
       setLastUpdated(Date.now());
     } catch (error) {
       console.error('[App] Error loading data from BE:', error);
@@ -76,7 +70,6 @@ function AppContent() {
   const routesProps = {
     currentRecord,
     history,
-    deviceInfo,
     unit,
     setUnit,
     lastUpdated,

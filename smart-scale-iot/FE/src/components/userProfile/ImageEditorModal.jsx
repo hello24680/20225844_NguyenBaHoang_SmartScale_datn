@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { User, ImageIcon, UploadCloud, X } from 'lucide-react';
 import { usePreferences } from '../../hooks/usePreferences';
 
