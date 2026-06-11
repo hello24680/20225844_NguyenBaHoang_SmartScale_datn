@@ -13,9 +13,11 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
 
   if (!deviceId) return null;
 
+  // Gốc app gồm cả base path (deploy dưới /scale) — origin trần sẽ trỏ nhầm ra ngoài app
+  const appRoot = `${window.location.origin}${import.meta.env.BASE_URL}`;
   const url = claimSecret
-    ? `${window.location.origin}/claim/${deviceId}?k=${claimSecret}`
-    : `${window.location.origin}/claim/${deviceId}`;
+    ? `${appRoot}claim/${deviceId}?k=${claimSecret}`
+    : `${appRoot}claim/${deviceId}`;
   const qrDomId = `qr-${deviceId}`;
 
   const handleDownload = () => {
