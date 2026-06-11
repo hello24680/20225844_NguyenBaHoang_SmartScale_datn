@@ -120,7 +120,8 @@ function AppContent() {
 
 function App() {
   return (
-    <BrowserRouter>
+    // basename theo base lúc build (deploy dưới /scale); dev base='/' nên không đổi gì
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <AuthProvider>
         <PreferencesProvider>
           <ToastProvider>
