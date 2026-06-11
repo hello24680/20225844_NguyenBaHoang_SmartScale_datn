@@ -162,7 +162,7 @@ paths:
                 password: { type: string, minLength: 6 }
                 name: { type: string }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
         '400': { description: Email đã tồn tại / dữ liệu sai }
   /auth/login:
     post:
@@ -478,7 +478,7 @@ paths:
                 caliFactor: { type: number }
                 offset: { type: integer }
       responses:
-        '200': { description: 'Đã lưu (pending tới khi ESP32 gửi config_ack)' }
+        '202': { description: 'Đã lưu (pending tới khi ESP32 gửi config_ack)' }
   /admin/devices/{id}/wifi:
     post:
       tags: [Admin]
@@ -496,7 +496,7 @@ paths:
                 ssid: { type: string }
                 password: { type: string }
       responses:
-        '200': { description: 'Đã gửi (pending wifi_ack)' }
+        '202': { description: 'Đã gửi (pending wifi_ack)' }
   /admin/devices/{id}/rotate-qr:
     post:
       tags: [Admin]

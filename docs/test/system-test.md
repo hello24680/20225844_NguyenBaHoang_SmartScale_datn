@@ -3,6 +3,8 @@
 > Phạm vi: kiểm thử **toàn bộ luồng nghiệp vụ** chạy xuyên suốt ESP32 → MQTT broker → Backend (worker + API) → PostgreSQL → Frontend. Tất cả thành phần chạy **thật** (không giả lập).
 > **Chuẩn bị chung:** cân ESP32 đã nạp firmware + online; BE chạy đủ 2 tiến trình (API + worker — chỉ MỘT worker duy nhất); FE chạy; tài khoản admin + user thường; điện thoại để quét QR.
 > Cột *Kết quả*: ✅ Pass / ❌ Fail (kèm ghi chú, ảnh chụp nếu fail).
+>
+> **Lần chạy 10/06/2026:** logic lõi của ST-01/02/03 (gắn vé→user, tiêu vé, guest, chống trùng seq, backdate) đã được xác nhận ở mức component với ESP32 giả lập (xem `component-test.md` C-BE-03/04). Các ST cần **cân thật** chờ chạy tay. ST-10 đã thăm dò hạ tầng (kết quả bên dưới).
 
 ## Luồng chính
 
@@ -108,7 +110,7 @@
 | 5 | Cân thật 1 lượt (ESP32 trỏ broker thật) | Số liệu hiện trên web production trong ≤1 phút |
 | 6 | Reboot server (nếu được phép) | PM2 tự kéo 2 tiến trình dậy (`pm2 startup` + `save`) |
 
-**Kết quả:** ……………
+**Kết quả:** ⏳ Thăm dò 10/06 (chưa deploy): bước 1 → **502 Bad Gateway** từ `nginx/1.24.0 (Ubuntu)` = proxy `/scale/` ĐÃ cấu hình đúng, chỉ chờ BE chạy ở cổng 6767 trên server (chưa upload code); bước 3 → `toolhub.app/scale` trả **301 redirect** = route FE đã ánh xạ. → Hạ tầng thầy sẵn sàng; chạy lại đủ 6 bước sau khi deploy.
 
 ## Tiêu chí nghiệm thu tổng
 - [ ] 100% ca ST-01 → ST-06 (luồng chính) Pass.
