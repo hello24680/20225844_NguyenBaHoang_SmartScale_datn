@@ -1,9 +1,4 @@
-const weightDataService = require('./weightDataService');
+// Barrel tối giản: chỉ worker/handlers.js dùng; controllers require service trực tiếp.
 const deviceService = require('./deviceService');
-const userService = require('./userService');
 
-module.exports = {
-  weightDataService,
-  deviceService,
-  userService
-};
+module.exports = { deviceService };
