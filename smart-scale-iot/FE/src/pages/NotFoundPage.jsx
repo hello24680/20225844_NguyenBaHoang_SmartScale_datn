@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { ErrorScreen } from '../components/common/ErrorScreen';
 import { usePreferences } from '../hooks/usePreferences';
 
-// Trang 404 — thay cho việc redirect lặng về '/'. Icon + thông báo ngắn + nút về trang chủ.
 export const NotFoundPage = () => {
   const { t } = usePreferences();
   return (

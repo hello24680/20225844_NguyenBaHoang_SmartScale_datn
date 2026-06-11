@@ -7,12 +7,7 @@ const fmtTime = (ts) =>
 const fmtDate = (ts) =>
   new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' }).format(new Date(ts));
 
-/**
- * Bảng dữ liệu cân trực tiếp (công khai). Tự poll qua useLiveBoard ⇒ chỉ component này re-render.
- * variant: 'login' (gọn, 7 dòng) | 'tv' (phóng to cho TV, 12 dòng).
- * Phối màu (Taste): KÍNH MỜ TRONG SUỐT (frosted) — cùng độ sáng với form trắng nhưng khác CHẤT LIỆU
- * (thấy nền lờ mờ qua) ⇒ dễ phân biệt với form. Theme-aware: sáng ở light, tối ở dark.
- */
+// Bảng cân trực tiếp công khai — tự poll qua useLiveBoard (chỉ component này re-render); variant: 'login' (7 dòng) | 'tv' (12 dòng).
 export function LiveBoard({ variant = 'login' }) {
   const { t } = usePreferences();
   const isTv = variant === 'tv';

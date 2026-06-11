@@ -2,10 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { ScaleStatus } from '../../constants/scaleConstants';
 import { usePreferences } from '../../hooks/usePreferences';
 
-/**
- * Bảng lịch sử cân gần đây (ID / cân nặng / trạng thái).
- * Props: records (mảng record), unit ('kg'|'lbs').
- */
+// Bảng lịch sử cân gần đây (ID / cân nặng / trạng thái); unit: 'kg'|'lbs'.
 export const HistoryTable = ({ records, unit }) => {
   const navigate = useNavigate();
   const { t } = usePreferences();

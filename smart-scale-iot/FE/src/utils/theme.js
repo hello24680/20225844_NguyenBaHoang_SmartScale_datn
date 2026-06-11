@@ -1,5 +1,4 @@
-// Theme helper — 'light' | 'dark' | 'system'. dark mode áp bằng class .dark trên <html>
-// (index.css đã map @custom-variant dark → .dark). Persist localStorage key 'theme'.
+// Theme 'light'|'dark'|'system' — áp class .dark trên <html>, persist localStorage 'theme'.
 
 const THEME_KEY = 'theme';
 

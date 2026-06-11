@@ -8,10 +8,7 @@ import { SmartScaleMark } from '../components/SmartScaleLogo';
 import { convertWeightUnit, formatWeight } from '../utils/weightHandlers';
 import CountdownTimer from '../components/common/CountdownTimer';
 
-/**
- * ClaimPage — public route /claim/:deviceId
- * State machine (phase): checking | busy | ready | reserved | claimed | expired | error
- */
+// ClaimPage — public /claim/:deviceId; phase: checking|busy|ready|reserved|claimed|expired|error
 
 const AVAILABILITY_POLL_MS = 1000;
 const STATUS_POLL_MS = 2000;

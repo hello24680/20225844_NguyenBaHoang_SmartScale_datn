@@ -34,7 +34,7 @@ function AppContent() {
   const [refreshing, setRefreshing] = useState(false);
   const { unit, setUnit } = usePreferences();
 
-  // 1 nguồn dữ liệu = DB (không còn MQTT FE). currentRecord = lượt mới nhất (history[0]).
+  // Nguồn dữ liệu duy nhất = DB. currentRecord = lượt mới nhất (history[0]).
   const loadData = async () => {
     try {
       const historyData = await weightService.getHistory();

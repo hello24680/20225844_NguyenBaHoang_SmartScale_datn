@@ -53,8 +53,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  // Hydrate lại user từ /me (vd: sau khi đổi avatar/tên ở Profile → sidebar cập nhật ngay).
-  // Lỗi tạm thời thì bỏ qua (không đăng xuất, user vẫn đang đăng nhập).
+  // Hydrate user từ /me (vd sau đổi avatar/tên); lỗi tạm thời bỏ qua, không đăng xuất.
   const refreshUser = async () => {
     try {
       const me = await apiClient.get('/api/v1/auth/me');

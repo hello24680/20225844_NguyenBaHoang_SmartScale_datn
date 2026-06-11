@@ -1,8 +1,4 @@
-/**
- * SmartScale — brand mark + lockup.
- * Mark = signal arcs radiating over a weighing platform (pure inline SVG, no deps).
- * Tô màu bằng `currentColor` → bọc trong `text-primary` (hoặc class màu khác) để đổi màu.
- */
+// Brand mark SVG inline (no deps), tô bằng currentColor → bọc class màu (vd text-primary) để đổi màu.
 
 export function SmartScaleMark({ size = 28, className = '', title = 'Smart Scale', ...rest }) {
   return (
@@ -27,10 +23,7 @@ export function SmartScaleMark({ size = 28, className = '', title = 'Smart Scale
   );
 }
 
-/**
- * Lockup ngang: mark trong chip + chữ "Smart Scale" (font hệ thống, "Scale" tô primary).
- * Dùng cho header/brand; nơi nào đã có sẵn text riêng thì dùng <SmartScaleMark/> thôi.
- */
+// Lockup ngang: mark trong chip + chữ "Smart Scale"; nơi đã có text riêng thì dùng <SmartScaleMark/>.
 export function SmartScaleLogo({ size = 28, className = '', ...rest }) {
   return (
     <div className={`flex items-center gap-2 ${className}`} {...rest}>

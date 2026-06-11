@@ -4,9 +4,7 @@ import { adminService } from '../../services/adminService';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useToast } from '../../hooks/useToast';
 
-/**
- * QrCard — hiển thị QR claim URL + nút tải SVG / copy link / đổi mã.
- */
+// QrCard — hiển thị QR claim URL + nút tải SVG / copy link / đổi mã.
 export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotated }) {
   const { t } = usePreferences();
   const toast = useToast();

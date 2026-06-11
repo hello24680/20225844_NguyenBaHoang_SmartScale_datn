@@ -1,10 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getBoardRecent } from '../services/publicBoardService';
 
-/**
- * Poll bảng cân công khai mỗi `pollMs`. Đặt hook NÀY bên trong component bảng
- * (LiveBoard) để chỉ bảng re-render, không lan ra form/trang.
- */
+// Poll bảng cân công khai mỗi pollMs; đặt trong LiveBoard để chỉ bảng re-render.
 export function useLiveBoard(pollMs = 4000) {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState('connecting'); // connecting | live | error

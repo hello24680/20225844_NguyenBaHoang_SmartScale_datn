@@ -1,10 +1,4 @@
-/**
- * Component hiển thị thông tin thiết bị ESP32
- * Bao gồm: trạng thái kết nối, tín hiệu WiFi, pin, và thời gian đồng bộ cuối
- * 
- * Props:
- * @param {DeviceInfo} info - Thông tin thiết bị
- */
+// Card thông tin thiết bị ESP32: trạng thái kết nối + thời gian đồng bộ cuối.
 export const DeviceInfoCard = ({ info }) => {
   const lastSyncDate = new Date(info.lastSync).toLocaleString('vi-VN', {
     day: '2-digit',

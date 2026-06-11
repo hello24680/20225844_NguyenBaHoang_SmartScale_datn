@@ -6,10 +6,7 @@ import { Icon } from './Icon';
 
 const BOARD_RELOAD_MS = 6000; // /board chạy không người trông (TV cổng trường) → tự tải lại
 
-/**
- * Fallback hiển thị khi một component con crash lúc render — thay cho màn hình trắng.
- * Trên /board (TV không người trông) thì TỰ tải lại sau vài giây; trang thường thì cho nút bấm.
- */
+// Fallback khi component con crash lúc render; /board (TV) tự tải lại, trang thường có nút bấm.
 function ErrorFallback({ error }) {
   const { t } = usePreferences();
   const isBoard = typeof window !== 'undefined' && window.location.pathname === '/board';

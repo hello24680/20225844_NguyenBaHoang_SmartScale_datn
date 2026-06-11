@@ -1,9 +1,6 @@
 import { Icon } from '../Icon';
 
-/**
- * Màn lỗi dùng chung (Taste): icon tròn trên + tiêu đề + thông báo ngắn ở dưới + (tùy chọn) hành động.
- * Dùng cho cả ErrorBoundary (render crash) lẫn trang 404. Theme-aware, nền slate trung tính.
- */
+// Màn lỗi dùng chung (ErrorBoundary + 404): icon tròn + tiêu đề + thông báo + hành động tuỳ chọn.
 export function ErrorScreen({ icon = 'alert_circle', tone = 'red', title, message, children }) {
   const toneCls = tone === 'amber'
     ? 'bg-amber-500/10 text-amber-500 dark:text-amber-400'

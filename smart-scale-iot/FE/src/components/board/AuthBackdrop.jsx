@@ -1,9 +1,4 @@
-/**
- * Nền chung cho /login, /board và các trang auth: ảnh parabol BKHN phủ trang + scrim.
- * Ảnh gốc nhỏ (457×326) nên cố tình `blur` + `scale` + scrim ⇒ phông hậu cảnh có chủ đích, không vỡ.
- * Theme-aware: scrim SÁNG ở light mode (nền sáng như form), scrim tối ở dark mode.
- * `min-h-dvh` chống nhảy layout trên mobile.
- */
+// Nền chung trang auth/board: ảnh parabol BKHN blur (ảnh gốc nhỏ) + scrim theme-aware; min-h-dvh chống nhảy layout mobile.
 export function AuthBackdrop({ children, className = '' }) {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-slate-100 dark:bg-[#0a2540]">

@@ -1,13 +1,8 @@
-/**
- * Utility Functions: Weight Data Handlers
- * Xử lý và transform weight data
- */
+// Xử lý và transform weight data
 
 import { ScaleStatus, MIN_VALID_WEIGHT_KG } from '../constants/scaleConstants';
 
-/**
- * Kiểm tra xem record có nên thêm vào history không
- */
+// Chỉ thêm vào history khi stable và không trùng lượt ngay trước
 export const shouldAddToHistory = (newRecord, history) => {
   if (newRecord.status !== ScaleStatus.STABLE) {
     return false;
@@ -24,13 +19,7 @@ export const shouldAddToHistory = (newRecord, history) => {
   return true;
 };
 
-/**
- * Lọc lượt cân "thật" cho đồ thị / thống kê cân nặng người.
- * Bỏ: lượt chưa ổn định (status != stable), dưới sàn tuyệt đối, hoặc thấp bất thường so với
- * median (cân-trống / đặt-chân-hờ / vật nhẹ — không phải số đo cơ thể).
- * Median tự thích nghi theo cân nặng thật → không lệ thuộc 1 ngưỡng tuyệt đối cố định.
- * (Hầu hết bản ghi hiện là "stable" nên median là tín hiệu chính; guard status để future-proof.)
- */
+// Lọc lượt cân "thật": bỏ chưa stable, dưới sàn, hoặc <50% median (cân trống/vật nhẹ)
 export const filterRealWeighIns = (records) => {
   const stable = records.filter(
     (r) => r.status === ScaleStatus.STABLE && Number(r.weight) >= MIN_VALID_WEIGHT_KG
@@ -42,9 +31,6 @@ export const filterRealWeighIns = (records) => {
   return stable.filter((r) => Number(r.weight) >= floor);
 };
 
-/**
- * Update chart data với giới hạn số điểm
- */
 export const updateChartData = (currentData, newRecord, maxPoints = 50) => {
   const newData = [...currentData, newRecord];
   
@@ -55,9 +41,6 @@ export const updateChartData = (currentData, newRecord, maxPoints = 50) => {
   return newData;
 };
 
-/**
- * Update history với giới hạn số records
- */
 export const updateHistory = (currentHistory, newRecord, maxRecords = 100) => {
   const newHistory = [newRecord, ...currentHistory];
   
@@ -68,9 +51,6 @@ export const updateHistory = (currentHistory, newRecord, maxRecords = 100) => {
   return newHistory;
 };
 
-/**
- * Convert weight unit (kg to lbs hoặc ngược lại)
- */
 export const convertWeightUnit = (weight, fromUnit, toUnit) => {
   if (fromUnit === toUnit) return weight;
   
@@ -85,9 +65,6 @@ export const convertWeightUnit = (weight, fromUnit, toUnit) => {
   return weight;
 };
 
-/**
- * Format weight display với số thập phân
- */
 export const formatWeight = (weight, decimals = 2) => {
   return weight.toFixed(decimals);
 };

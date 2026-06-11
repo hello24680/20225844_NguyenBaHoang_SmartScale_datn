@@ -29,7 +29,7 @@ export const Dashboard = ({ currentRecord, history, unit, setUnit, lastUpdated, 
         </div>
       </div>
 
-      {/* Thẻ mới full-width lấp khoảng trống */}
+      {/* Thẻ stats full-width lấp khoảng trống */}
       <WeightStatsStrip history={history} unit={unit} />
     </div>
   );

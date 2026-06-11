@@ -27,8 +27,7 @@ export const WeightChart = ({ data, unit }) => {
   const [now] = useState(() => Date.now()); // chốt mốc thời gian 1 lần (tránh impure trong render)
   const cutoff = now - rangeDays * 24 * 60 * 60 * 1000;
 
-  // Lọc theo cửa sổ thời gian + sắp tăng dần. dataKey trục X = `ts` (timestamp) → MỖI điểm 1 khoá
-  // DUY NHẤT (tránh recharts gộp các lượt cùng ngày → tooltip lấy nhầm điểm cùng nhãn ngày).
+  // Lọc theo cửa sổ + sort tăng dần; dataKey X = `ts` duy nhất (tránh recharts gộp lượt cùng ngày).
   const points = data
     .filter((d) => d.timestamp >= cutoff)
     .slice()

@@ -8,8 +8,7 @@ import { usePreferences } from '../hooks/usePreferences';
 
 const IDLE_HIDE_MS = 2500; // chuột đứng yên 2.5s → ẩn nút Exit
 
-// Trang TV công khai: khoá đúng 1 màn hình (h-dvh + overflow-hidden → KHÔNG cuộn).
-// Bảng nằm trên, phần dưới chừa trống. Thoát = về /login + tắt fullscreen.
+// Trang TV công khai: khoá 1 màn hình (h-dvh, không cuộn); thoát = về /login + tắt fullscreen.
 export const BoardPage = () => {
   const { t } = usePreferences();
   const navigate = useNavigate();
