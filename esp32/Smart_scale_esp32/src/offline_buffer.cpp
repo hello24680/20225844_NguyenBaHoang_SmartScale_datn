@@ -1,13 +1,6 @@
-/*
- * Offline weight buffer (F-WIFI-04)
- * - Append khi mất MQTT → /buffer.jsonl (LittleFS), mỗi dòng 1 JSON record.
- * - Replay FIFO khi MQTT online → mqtt_publish_weight_buffered (QoS0 + bool check).
- * - Checkpoint seq/sent trong NVS (namespace "scale_buf"): seq=id kế tiếp, sent=seq cao nhất đã gửi.
- * - Invariant: dòng sent (seq<=sent) là prefix, dòng chưa gửi (seq>sent) là suffix (vì append tăng seq, replay tiến sent từ thấp lên).
- * - Append chỉ chạy offline, replay chỉ chạy online → không đua ghi.
- * - KHÔNG thread-safe (dùng static) — an toàn vì chỉ gọi từ main loop (single-threaded).
- * - Reboot giữa lúc append có thể tạo "gap" seq (record đó mất) — chấp nhận, vô hại cho dedup.
- */
+// Offline buffer (F-WIFI-04): mất MQTT → append /buffer.jsonl, online → replay FIFO (QoS0).
+// Checkpoint NVS "scale_buf": seq=id kế tiếp, sent=seq cao nhất đã gửi (seq<=sent là prefix đã gửi).
+// KHÔNG thread-safe — chỉ gọi từ main loop; reboot giữa append có thể thủng seq (vô hại cho dedup).
 #include "offline_buffer.h"
 #include "constants.h"
 #include "mqtt_client.h"
@@ -35,9 +28,7 @@ static void nvs_put_u32(const char* key, uint32_t v) {
   bufPrefs.end();
 }
 
-// Viết lại file: chỉ giữ dòng JSON hợp lệ có seq > sentSeq (bỏ dòng đã gửi + dòng rách),
-// nếu số dòng chưa gửi > keepMax thì bỏ bớt dòng cũ nhất (seq nhỏ nhất). Atomic: temp + rename.
-// Cập nhật g_pending = số dòng còn lại. (2-pass streaming, không giữ mảng RAM.)
+// Giữ dòng hợp lệ seq > sentSeq, cắt còn keepMax (drop oldest); atomic temp+rename; cập nhật g_pending
 static void compact(uint32_t sentSeq, int keepMax) {
   if (!LittleFS.exists(BUF_FILE)) { g_pending = 0; return; }
 

@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * OLED Display Module - U8g2 + Page System
- * =====================================================================
- * SH1106 1.3" 128x64 driven via U8g2. Multi-page state machine.
- * Render functions live in oled_screens.cpp (pure, stateless).
- */
+// OLED Display — SH1106 1.3" 128x64 via U8g2, multi-page state machine (render: oled_screens.cpp)
 #ifndef OLED_DISPLAY_H
 #define OLED_DISPLAY_H
 

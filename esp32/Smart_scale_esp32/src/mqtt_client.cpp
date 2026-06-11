@@ -1,17 +1,6 @@
-/*
- * MQTT Client Module (v4 — schema match design)
- *
- * Topic contract:
- *   device --> broker : scale_v1/{deviceId}/data  (5 type: weight | config_ack | wifi_ack | device_log | heartbeat)
- *   broker --> device : scale_v1/{deviceId}/cmd
- *
- * v4 changes:
- *   - LWT set khi connect (broker auto publish device_log E_DISCONNECT khi mất kết nối)
- *   - Weight packet bỏ name/caliFactor/offset (DB-authoritative, không cần ESP32 gửi)
- *   - Thêm device_log + heartbeat publishers
- *   - WiFi rollback support: wifi_ack có reason + revertedTo
- *   - Heartbeat scheduler 60s
- */
+// MQTT Client Module (v4) — topic contract:
+//   device --> broker : scale_v1/{deviceId}/data  (5 type: weight | config_ack | wifi_ack | device_log | heartbeat)
+//   broker --> device : scale_v1/{deviceId}/cmd   (LWT: device_log E_DISCONNECT khi mất kết nối)
 
 #include "mqtt_client.h"
 #include "device_config.h"
@@ -159,14 +148,12 @@ static void mqtt_callback(char* topic, byte* payload, unsigned int length) {
     Serial.println("[MQTT] Cmd: factory_reset");
     mqtt_publish_device_log("warn", "FACTORY_RESET", "Factory reset requested by admin");
     delay(500);
-    // device_factory_reset() — nếu có, hoặc clear NVS thủ công
-    // Hiện không implement đầy đủ, chỉ log
+    // Chưa implement xoá NVS — hiện chỉ log
   }
   // ─── sync_config_from_db ───
   else if (String(action) == "sync_config_from_db") {
     Serial.println("[MQTT] Cmd: sync_config_from_db");
-    // BE đã gửi config kèm cmd này, hoặc ESP32 chủ động pull
-    // Trong design v4, admin update đã trigger publish nên không cần sync riêng
+    // No-op: admin update đã trigger publish update_config riêng, chỉ cần ack
     mqtt_publish_config_ack(true, "Sync from DB acknowledged");
   }
   else {
@@ -285,7 +272,7 @@ void mqtt_publish_weight(float weight, const char* weightStatus) {
   doc["deviceId"] = config.deviceId;
   doc["weight"] = serialized(String(weight, 3));
   doc["weightStatus"] = weightStatus;
-  doc["offlineSec"] = 0;  // Phase 8 (LittleFS) sẽ điền giá trị thật nếu replay
+  doc["offlineSec"] = 0;  // gửi live luôn 0; replay dùng mqtt_publish_weight_buffered (giá trị thật)
 
   String payload;
   serializeJson(doc, payload);

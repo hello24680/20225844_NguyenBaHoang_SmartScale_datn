@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * Scale Sensor Module - Header
- * =====================================================================
- * Functions-based HX711 load cell management
- * Handles weight reading and tare operations
- */
+// Scale Sensor Module — HX711 load cell: weight reading + tare
 
 #ifndef SCALE_SENSOR_H
 #define SCALE_SENSOR_H

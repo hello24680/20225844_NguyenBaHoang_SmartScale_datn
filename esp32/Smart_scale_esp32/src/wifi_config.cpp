@@ -1,12 +1,4 @@
-/*
- * =====================================================================
- * WiFi Configuration Module - Implementation (Using siotcore_sdk_v2)
- * =====================================================================
- * Wrapper for WiFiSelfEnroll library
- * Provides simple WiFi configuration with web interface
- * Includes Captive Portal for automatic redirect
- * Includes Web Weighing Interface with button
- */
+// WiFi Configuration Module — WiFiSelfEnroll wrapper + captive portal + web weighing interface
 
 #include "wifi_config.h"
 #include "oled_display.h"
@@ -216,9 +208,7 @@ const char REDIRECT_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-/**
- * Handle captive portal redirect for all requests
- */
+// Redirect cac request la ve trang setup
 void handle_captive_portal() {
     String url = weigh_server->uri();
     
@@ -231,9 +221,7 @@ void handle_captive_portal() {
     }
 }
 
-/**
- * Setup DNS and Web server for Captive Portal
- */
+// Setup DNS server cho Captive Portal
 void setup_captive_portal() {
     if (is_captive_portal_active) return;
     
@@ -250,9 +238,6 @@ void setup_captive_portal() {
     Serial.println("[Captive Portal] Activated!");
 }
 
-/**
- * Stop Captive Portal services
- */
 void stop_captive_portal() {
     if (dns_server != nullptr) {
         dns_server->stop();
@@ -264,9 +249,6 @@ void stop_captive_portal() {
     Serial.println("[Captive Portal] Deactivated!");
 }
 
-/**
- * Toggle Captive Portal on/off
- */
 void wifi_toggle_captive_portal() {
     if (is_captive_portal_active) {
         stop_captive_portal();
@@ -277,9 +259,7 @@ void wifi_toggle_captive_portal() {
     }
 }
 
-/**
- * Process DNS requests (call in loop)
- */
+// Process DNS requests (goi trong loop)
 void process_captive_portal() {
     if (is_captive_portal_active && dns_server != nullptr) {
         dns_server->processNextRequest();
@@ -290,9 +270,7 @@ void process_captive_portal() {
 // WEB SERVER API HANDLERS
 // =====================================================================
 
-/**
- * API: Start weighing
- */
+// API: start weighing
 void handle_api_start_weigh() {
     if (weighing_in_progress) {
         weigh_server->send(200, "application/json", 
@@ -304,9 +282,7 @@ void handle_api_start_weigh() {
     }
 }
 
-/**
- * API: Get weighing status
- */
+// API: weighing status JSON
 void handle_api_status() {
     String state_text = "Sẵn sàng";
     switch (current_state) {
@@ -325,16 +301,11 @@ void handle_api_status() {
     weigh_server->send(200, "application/json", json);
 }
 
-/**
- * Handle main weighing page
- */
 void handle_weigh_page() {
     weigh_server->send(200, "text/html", WEIGH_HTML);
 }
 
-/**
- * Start web server with weighing interface
- */
+// Start web server (port 80) voi weighing interface
 void wifi_start_weigh_server() {
     if (weigh_server != nullptr) {
         Serial.println("[Web Server] Already running");
@@ -360,9 +331,7 @@ void wifi_start_weigh_server() {
     Serial.println(wifi_get_ip());
 }
 
-/**
- * Handle web server requests (call in loop)
- */
+// Handle web server requests (goi trong loop)
 void wifi_handle_weigh_server() {
     if (weigh_server != nullptr) {
         weigh_server->handleClient();
@@ -370,18 +339,7 @@ void wifi_handle_weigh_server() {
     process_captive_portal();
 }
 
-/**
- * Initialize WiFi configuration system
- * This will:
- * 1. Try to connect to saved WiFi credentials
- * 2. If fails or BOOT button pressed, start AP mode with web interface
- * 3. Enable Captive Portal for automatic redirect
- * 4. Block until WiFi is configured and connected
- * 
- * Default AP credentials:
- * - SSID: "ESP32-SmartScale" 
- * - Password: "12345678"
- */
+// (Legacy, khong con duoc goi) Blocking init: thu saved WiFi, fail -> AP "ESP32-SmartScale"/"12345678" + captive portal
 bool wifi_config_init() {
     Serial.println("\n[WiFi] Initializing WiFi configuration...");
     
@@ -487,9 +445,7 @@ bool wifi_config_init() {
 
     Serial.println("[WiFi] Starting Access Point mode...");
 
-    // Bring up AP FIRST so the lwip netif exists before the DNS server
-    // tries to bind a UDP socket. Starting DNSServer with WiFi OFF causes
-    // `assert failed: tcpip_send_msg_wait_sem ... (Invalid mbox)`.
+    // Bring up AP BEFORE DNSServer — starting DNS with WiFi OFF asserts `tcpip_send_msg_wait_sem (Invalid mbox)`
     WiFi.mode(WIFI_AP_STA);
     if (!WiFi.softAP("ESP32-SmartScale", "12345678")) {
         Serial.println("[WiFi] ERROR: softAP() failed!");
@@ -536,16 +492,10 @@ bool wifi_config_init() {
     return false;
 }
 
-/**
- * Check if WiFi is connected
- */
 bool wifi_is_connected() {
     return (WiFi.status() == WL_CONNECTED);
 }
 
-/**
- * Get connected WiFi SSID
- */
 String wifi_get_ssid() {
     if (wifi_handler != nullptr) {
         return String(wifi_handler->GetSSID());
@@ -556,9 +506,6 @@ String wifi_get_ssid() {
     return "Not connected";
 }
 
-/**
- * Get IP address
- */
 String wifi_get_ip() {
     if (wifi_is_connected()) {
         return WiFi.localIP().toString();

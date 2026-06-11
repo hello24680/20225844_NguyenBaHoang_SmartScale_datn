@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * OLED Screens - Pure render functions
- * =====================================================================
- * Each function: u8g2 buffer was cleared BEFORE call (in oled_display.cpp).
- * Function ONLY draws. sendBuffer() also handled by caller.
- */
+// OLED Screens — pure render: caller (oled_display.cpp) lo clearBuffer() + sendBuffer(), ham chi ve
 #ifndef OLED_SCREENS_H
 #define OLED_SCREENS_H
 

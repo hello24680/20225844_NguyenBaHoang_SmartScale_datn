@@ -1,32 +1,18 @@
-/*
- * =====================================================================
- * ESP32 Smart Scale - Hardware Constants (TEMPLATE)
- * =====================================================================
- * SETUP: copy file này thành `constants.h` rồi điền WiFi + MQTT credentials thật:
- *     cp include/constants.example.h include/constants.h
- * `constants.h` đã được .gitignore (chứa mật khẩu) → KHÔNG commit.
- * =====================================================================
- */
+// ESP32 Smart Scale - Hardware Constants (TEMPLATE)
+// SETUP: cp include/constants.example.h include/constants.h → điền WiFi + MQTT credentials thật.
+// `constants.h` đã được .gitignore (chứa mật khẩu) → KHÔNG commit.
 
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 
 // ===== HX711 LOAD CELL PINS =====
-// Hardware schematic (ESP32-WROOM-32):
-//   DT       -> GPIO 25
-//   SCK      -> GPIO 26
-//   PW_HX711 -> GPIO 4  (HIGH = power on HX711, LOW = sleep)
-//
-// Note: GPIO 5 is a strapping pin (affects SDIO boot mode) so the power-enable
-// line uses GPIO 4 instead. HX711 + 4 loadcells draw ~5 mA, well under the
-// 20 mA per-pin ESP32 limit.
+// Power-enable uses GPIO 4 (GPIO 5 is a strapping pin); HX711 + 4 loadcells ~5 mA < 20 mA/pin limit
 #define HX711_DOUT_PIN      25      // Data pin from HX711
 #define HX711_SCK_PIN       26      // Clock pin to HX711
 #define HX711_PWR_PIN       4       // Power-enable pin (HIGH = on, LOW = sleep)
 
 // ===== OLED DISPLAY I2C =====
-// Hardware verified 25/05/2026: chip SH1106 1.3" (chip family SH110X), 128x64.
-// Driven by U8g2 lib via U8G2_SH1106_128X64_NONAME_F_HW_I2C constructor.
+// Chip SH1106 1.3" 128x64 — driven by U8g2 (U8G2_SH1106_128X64_NONAME_F_HW_I2C)
 #define OLED_SDA_PIN        21      // I2C Data pin
 #define OLED_SCL_PIN        22      // I2C Clock pin
 #define OLED_ADDRESS        0x3C    // I2C address (0x78 8-bit = 0x3C 7-bit; try 0x3D if not working)

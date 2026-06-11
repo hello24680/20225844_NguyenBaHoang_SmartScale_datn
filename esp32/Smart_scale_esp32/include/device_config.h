@@ -1,6 +1,4 @@
-/*
- * Device Configuration - Store device metadata
- */
+// Device Configuration - Store device metadata
 
 #ifndef DEVICE_CONFIG_H
 #define DEVICE_CONFIG_H

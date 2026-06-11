@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * OLED Screens - Implementation
- * =====================================================================
- * Pure render functions. Caller (oled_display.cpp) handles
- * clearBuffer() + sendBuffer(). Each function ONLY draws.
- */
+// OLED Screens — pure render: caller (oled_display.cpp) lo clearBuffer() + sendBuffer(), ham chi ve
 #include "oled_screens.h"
 #include <WiFi.h>
 
@@ -12,8 +6,7 @@
 // Drawing helpers (private to this file)
 // =========================================================================
 
-// Ve WiFi icon 3-bar tai (x, y). RSSI thresholds: -80/-60 dBm.
-// Khong connected -> ve chu "X".
+// Ve WiFi icon 3-bar tai (x, y), thresholds -80/-60 dBm; khong connected -> ve "X"
 static void drawWifiIcon(U8G2 &u8g2, int x, int y, bool connected, int rssi) {
   if (!connected) {
     u8g2.setFont(u8g2_font_5x7_tr);
@@ -55,9 +48,7 @@ static void drawCenteredUTF8(U8G2 &u8g2, int y, const char *text) {
   u8g2.print(text);
 }
 
-// Ve tieng Viet: voi MOI ky tu, chon font con unifont (vietnamese1/2) co chua glyph do.
-// Unifont tach bo VN ra 2 font con -> dung 1 font thi cac ky tu o font kia bi "soc"/mat net.
-// Tra ve tong be rong da ve.
+// Unifont tach bo VN ra 2 font con -> moi ky tu phai chon font con co glyph (1 font se mat net); tra ve be rong
 static int vnDraw(U8G2 &u8g2, int x, int y, const char *s) {
   int x0 = x;
   while (*s) {
@@ -87,8 +78,7 @@ static void vnDrawCentered(U8G2 &u8g2, int y, const char *s) {
 // P0 — WELCOME
 // =========================================================================
 void showWelcome(U8G2 &u8g2, const OledContext &ctx) {
-  // Logo: cung song toa ra tu 1 diem tren ban can (dong bo logo he thong)
-  // Tam tin hieu (16,33); 3 cung nua-tren ban kinh 6/11/16; cham giua + thanh nen bo goc.
+  // Logo he thong: 3 cung song nua-tren (ban kinh 6/11/16) toa tu tam (16,33) + cham + thanh nen
   const int lx = 16, ly = 33;
   u8g2.drawCircle(lx, ly, 6,  U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
   u8g2.drawCircle(lx, ly, 11, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
@@ -224,8 +214,7 @@ void showComplete(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.setFont(u8g2_font_7x13_mf);
   u8g2.drawStr(wx + wbw + 4, 40, "kg");
 
-  // Dòng dưới: CHỈ nhắc bước xuống khi đứng quá lâu.
-  // OLED không quan tâm đã lưu hay chưa (không hiển thị claim/saved status).
+  // Dòng dưới CHỈ nhắc bước xuống khi đứng quá lâu — không hiển thị claim/saved status
   u8g2.drawHLine(0, 50, 128);
   if (ctx.ask_stepoff) {
     vnDraw(u8g2, 0, 62, "Mời bước xuống");

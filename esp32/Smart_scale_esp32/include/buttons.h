@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * Buttons - BT2 (IO32) + BT3 (IO33) tap detection
- * =====================================================================
- * Active LOW (INPUT_PULLUP). tapped() returns true ONCE per press edge.
- * Both pins are RTC GPIO -> co the wake ESP32 tu deep sleep (Phase 7+).
- */
+// Buttons BT2 (IO32) + BT3 (IO33) — active LOW (INPUT_PULLUP), RTC GPIO (wake deep sleep duoc)
 #ifndef BUTTONS_H
 #define BUTTONS_H
 

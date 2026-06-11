@@ -1,8 +1,4 @@
-/*
- * =====================================================================
- * OLED Display - Implementation (U8g2 + Page System)
- * =====================================================================
- */
+// OLED Display - Implementation (U8g2 + Page System)
 #include "oled_display.h"
 #include "oled_screens.h"
 
@@ -66,10 +62,7 @@ void oled_render() {
 
   uint32_t now = millis();
 
-  // Auto-transition: WELCOME -> IDLE sau 15s. PHẢI kiểm TRƯỚC guard refresh bên dưới.
-  // WELCOME là trang tĩnh (interval=0) -> sau lần render đầu dirty=false, guard
-  // "!dirty && !time_due -> return" sẽ chặn; nếu đặt check SAU guard thì không bao giờ
-  // chạy tới -> kẹt mãi ở WELCOME (bug 01/06). oled_set_page() tự set dirty -> render IDLE ngay.
+  // WELCOME -> IDLE sau 15s: PHẢI kiểm TRƯỚC guard !dirty bên dưới (WELCOME tĩnh, interval=0 sẽ chặn vĩnh viễn).
   // (COMPLETE -> IDLE do main.cpp tự quản theo bước-xuống, KHÔNG auto ở đây.)
   if (current_page == OLED_WELCOME && (now - page_enter_ts) >= 15000) {
     oled_set_page(OLED_IDLE);

@@ -1,8 +1,4 @@
-/*
- * =====================================================================
- * Scale Sensor Module - Implementation
- * =====================================================================
- */
+// Scale Sensor Module - Implementation
 
 #include "scale_sensor.h"
 
@@ -10,21 +6,16 @@
 static HX711 scale;
 static bool initialized = false;
 
-// Offset "trim" tu config: cong THEM len tren zero cua tare (ton tai qua moi lan tare).
-// HX711 offset thuc = base_tare + s_offset_trim. (Don vi: raw ADC.)
+// Offset trim (raw ADC) cong THEM len zero cua tare: HX711 offset thuc = s_tare_base + s_offset_trim
 static long s_offset_trim = 0;   // gia tri offset tu Device Settings
 static long s_tare_base   = 0;   // raw zero lan tare gan nhat
 
-/**
- * Initialize the scale sensor
- */
 bool scale_init() {
   Serial.println("\n[Scale] Initializing HX711...");
   Serial.printf("[Scale] DOUT=GPIO%d, SCK=GPIO%d, PWR=GPIO%d\n",
                 HX711_DOUT_PIN, HX711_SCK_PIN, HX711_PWR_PIN);
 
-  // PCB v2: chân PW của HX711 nối qua GPIO, KHÔNG phải VCC trực tiếp.
-  // Phải set HIGH nếu không HX711 sẽ không có nguồn → raw luôn = 0.
+  // PCB v2: chân PW của HX711 nối qua GPIO — phải set HIGH nếu không HX711 mất nguồn (raw luôn = 0)
   pinMode(HX711_PWR_PIN, OUTPUT);
   digitalWrite(HX711_PWR_PIN, HIGH);
   delay(200); // chờ HX711 boot sau khi cấp nguồn
@@ -36,8 +27,7 @@ bool scale_init() {
   Serial.println("[Scale] Waiting for HX711 to stabilize...");
   delay(2000);
 
-  // Diagnostic: read DOUT line level. If always LOW => probably wiring/power issue.
-  // Healthy HX711: DOUT idles HIGH (not ready) and pulses LOW (data ready) ~10 Hz.
+  // Diagnostic: healthy HX711 idles DOUT HIGH, pulses LOW ~10 Hz; always LOW => wiring/power issue
   int high_count = 0;
   for (int i = 0; i < 200; i++) {
     if (digitalRead(HX711_DOUT_PIN) == HIGH) high_count++;
@@ -64,9 +54,6 @@ bool scale_init() {
   return true;
 }
 
-/**
- * Tare the scale (reset to zero)
- */
 void scale_tare() {
   if (!initialized) {
     Serial.println("[Scale] ERROR: Scale not initialized!");
@@ -84,9 +71,7 @@ void scale_tare() {
 float scale_get_weight_n(uint8_t samples) {
   if (!initialized) return 0.0f;
   if (samples < 1) samples = 1;
-  // KHONG dung "!is_ready() -> return 0" truc tiep: sau khi vua doc 1 mau live,
-  // DOUT chua ready lai ngay (~100ms) -> chot se tra 0.0 sai (bug 01/06).
-  // Doi toi 1s cho HX711 san sang roi moi doc; that su mat ket noi -> tra 0.
+  // DOUT chua ready lai ~100ms sau moi lan doc -> doi toi 1s truoc khi doc, qua 1s moi coi la mat (tra 0)
   uint32_t t0 = millis();
   while (!scale.is_ready()) {
     if (millis() - t0 > 1000) return 0.0f;
@@ -105,10 +90,7 @@ bool scale_is_ready_check() {
   return scale.is_ready();
 }
 
-/**
- * Apply new calibration factor runtime (without reboot).
- * Gọi sau khi device_update_config() lưu caliFactor mới vào NVS.
- */
+// Apply calibration factor runtime (không cần reboot) — gọi sau device_update_config()
 void scale_apply_calibration(float factor) {
   if (!initialized) {
     Serial.println("[Scale] apply_calibration skipped: not initialized");
@@ -119,10 +101,7 @@ void scale_apply_calibration(float factor) {
   Serial.println(factor);
 }
 
-/**
- * Apply offset trim từ config (Device Settings) — cộng lên trên zero của tare.
- * Dịch offset hiện tại theo phần chênh trim, không cần tare lại.
- */
+// Apply offset trim từ config — dịch offset hiện tại theo trim mới, không cần tare lại
 void scale_apply_offset(long offset) {
   s_offset_trim = offset;
   if (!initialized) return;

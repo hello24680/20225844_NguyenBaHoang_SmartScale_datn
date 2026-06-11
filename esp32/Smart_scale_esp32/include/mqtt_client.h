@@ -1,10 +1,6 @@
-/*
- * MQTT Client Module (v4 — schema match design)
- *
- * Topic contract:
- *   device --> broker : scale_v1/{deviceId}/data  (5 type: weight | config_ack | wifi_ack | device_log | heartbeat)
- *   broker --> device : scale_v1/{deviceId}/cmd   (actions: weigh | update_config | update_wifi | restart | factory_reset | sync_config_from_db)
- */
+// MQTT Client Module (v4) — topic contract:
+//   device --> broker : scale_v1/{deviceId}/data  (5 type: weight | config_ack | wifi_ack | device_log | heartbeat)
+//   broker --> device : scale_v1/{deviceId}/cmd   (actions: weigh | update_config | update_wifi | restart | factory_reset | sync_config_from_db)
 
 #ifndef MQTT_CLIENT_H
 #define MQTT_CLIENT_H

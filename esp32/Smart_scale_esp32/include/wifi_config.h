@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * WiFi Configuration Module - Header (Using siotcore_sdk_v2)
- * =====================================================================
- * Simple WiFi configuration wrapper for WiFiSelfEnroll library
- * With Captive Portal support and Web Weighing Interface
- */
+// WiFi Configuration Module — WiFiSelfEnroll wrapper + captive portal + web weighing interface
 
 #ifndef WIFI_CONFIG_H
 #define WIFI_CONFIG_H
@@ -45,7 +39,7 @@ String wifi_get_weigh_state();
 float wifi_get_last_weight();
 void wifi_trigger_weigh();
 
-// ---- v2 (29/05): NVS creds helpers (namespace "wifi") ----
+// ---- v2: NVS creds helpers (namespace "wifi") ----
 bool wifi_creds_load(String& ssid, String& pass);
 bool wifi_creds_save(const String& ssid, const String& pass);
 bool wifi_creds_clear();

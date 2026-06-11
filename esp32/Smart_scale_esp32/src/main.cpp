@@ -1,19 +1,4 @@
-/*
- * =====================================================================
- * ESP32 Smart Scale - Main Application (Simplified)
- * =====================================================================
- * Features:
- * - HX711 Load Cell for weight measurement
- * - OLED Display 128x64 SH1106 1.3" (driven by U8g2, multi-page system)
- * - State-machine weighing: confirm -> tare countdown -> weigh -> display
- *
- * Process:
- * 1. User confirms via Serial ('w' or Enter) or BT3 (future)
- * 2. System shows 5-second countdown to clear scale
- * 3. After countdown, system tares (sets zero)
- * 4. User places item on scale, system reads stable weight
- * 5. Weight displays on OLED (COMPLETE page) + Serial + MQTT publish
- */
+// ESP32 Smart Scale - Main: auto-detect weighing state machine + OLED page system + WiFi/MQTT
 
 #include <Arduino.h>
 #include "constants.h"
@@ -23,9 +8,8 @@
 #include "buttons.h"
 #include "device_config.h"
 
-// Set to 0 to disable WiFi / MQTT / web server (hardware bring-up mode)
-// Set to 1 for full system (network + cloud + web UI)
-#define ENABLE_NETWORK 1   // 01/06: brownout truoc day do nguon USB yeu -> dung pin du phong/nguon khoe la het. Bat lai mang.
+// 0 = hardware bring-up (tat WiFi/MQTT/web), 1 = full system
+#define ENABLE_NETWORK 1   // can nguon khoe/pin du phong — nguon USB yeu gay brownout khi bat mang
 
 #if ENABLE_NETWORK
   #include "wifi_config.h"
@@ -62,9 +46,7 @@ static uint32_t stepoff_since = 0;       // moc weight ve gan-0 (debounce reset)
 static uint32_t idle_drift_since = 0;    // moc idle drift (auto-zero)
 bool g_ask_stepoff = false;              // -> OledContext.ask_stepoff
 
-// HX711 fault detection (only checked in IDLE). is_ready() chop false thoang
-// qua la binh thuong (giua cac mau / nhieu) — phai xac nhan mat HAN nhieu giay
-// moi coi la loi, tranh man ERROR nhay len roi tu het (bao dong gia).
+// HX711 fault detection (chi check khi IDLE): is_ready() chop false la binh thuong, phai mat HAN nhieu giay moi bao loi
 static uint8_t hx711_fault_count = 0;
 static uint32_t last_fault_check = 0;
 static const uint8_t HX711_FAULT_LIMIT = 15;  // ~15s confirmed-down moi bao loi
@@ -108,7 +90,7 @@ void setup() {
   // Cache device id thuc (MAC-based) tu device_config cho OLED/context
   g_device_id = device_get_config().deviceId;
 
-  // Show WELCOME page (auto -> IDLE after 3s)
+  // Show WELCOME page (auto -> IDLE after 15s, xu ly trong oled_render)
   OledContext welcome_ctx = {};
   welcome_ctx.device_id = g_device_id.c_str();
   oled_update_context(welcome_ctx);
@@ -169,8 +151,7 @@ void loop() {
 #if ENABLE_NETWORK
   wifi_tick();      // state machine non-blocking (STA/RECONNECT/OFFLINE/AP)
   if (wifi_is_ap()) {
-    // AP config mode: CHỈ phục vụ portal (wifi_tick đã lo DNS+web) + render.
-    // Bỏ qua cân/nút/HX711 → màn AP ổn định (fix bug auto-detect/BT3 đá văng AP).
+    // AP config mode: CHỈ phục vụ portal (wifi_tick lo DNS+web) + render — bỏ qua cân/HX711 cho màn AP ổn định
     if (bt3_tapped()) { Serial.println("[BT3] tap -> exit AP (reboot)"); delay(150); ESP.restart(); }
     update_oled_context_live();
     oled_render();
@@ -383,8 +364,7 @@ void process_state_machine() {
       } else {                                   // con tai tren can
         stepoff_since = 0;
         if (now - occupied_since >= OCCUPIED_PROMPT_MS) g_ask_stepoff = true;
-        // Tai dai khong roi (dat can xuong san = tai ket cau / false-trigger): qua
-        // COMPLETE_RECOVER_MS -> auto re-tare (nhan tai hien tai lam moc 0) + IDLE -> chong khoa.
+        // Tai ket cau/false-trigger khong roi qua COMPLETE_RECOVER_MS -> auto re-tare + IDLE (chong khoa)
         if (now - occupied_since >= COMPLETE_RECOVER_MS) {
           scale_tare();
           g_ask_stepoff = false;
@@ -401,8 +381,7 @@ void process_state_machine() {
 // OLED HELPERS
 // =====================================================================
 
-// Update live context (weight, wifi, battery) moi loop
-// OLED chi re-render khi den refresh interval hoac dirty flag set.
+// Update live context (weight, wifi, battery) moi loop — OLED chi re-render khi den interval/dirty
 void update_oled_context_live() {
   OledContext c = {};
 
@@ -423,7 +402,7 @@ void update_oled_context_live() {
 #if ENABLE_NETWORK
   c.wifi_connected = (WiFi.status() == WL_CONNECTED);
   c.wifi_rssi = c.wifi_connected ? WiFi.RSSI() : -127;
-  // Fix: WiFi.SSID() tra String tam -> .c_str() dangling. Giu trong static buffer.
+  // WiFi.SSID() tra String tam -> .c_str() dangling; giu trong static buffer
   static String s_ssid;
   if (c.wifi_connected) { s_ssid = WiFi.SSID(); c.wifi_ssid = s_ssid.c_str(); }
   else                  { c.wifi_ssid = NULL; }
@@ -476,9 +455,7 @@ void handle_bt3_nav() {
   }
 }
 
-// Xac nhan HX711 that su mat: poll is_ready() nhieu lan trong ~300ms.
-// Cam bien con song se "ready" trong 1-2 chu ky (~100ms); chi tra ve true
-// khi false suot ca cua so retry -> loc cac blip giua cac mau / nhieu.
+// Xac nhan HX711 that su mat: 6 lan is_ready()=false suot ~300ms (loc blip giua cac mau/nhieu)
 static bool hx711_confirmed_down() {
   for (int i = 0; i < 6; i++) {
     if (scale_is_ready_check()) return false;  // con doc duoc -> khong phai loi
@@ -487,8 +464,7 @@ static bool hx711_confirmed_down() {
   return true;  // 6 lan / ~300ms deu khong ready
 }
 
-// HX711 fault detection — chi check khi dang IDLE (tranh false positive khi WEIGHING busy).
-// Moi giay xac nhan 1 lan; can HX711_FAULT_LIMIT giay lien tiep mat han moi bao ERROR.
+// Chi check khi IDLE (tranh false positive); can HX711_FAULT_LIMIT giay lien tiep mat han moi bao ERROR
 void check_hx711_fault() {
   if (current_state != W_IDLE) return;
 
