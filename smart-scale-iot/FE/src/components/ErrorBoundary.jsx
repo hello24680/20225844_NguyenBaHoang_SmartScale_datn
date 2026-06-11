@@ -9,7 +9,7 @@ const BOARD_RELOAD_MS = 6000; // /board chạy không người trông (TV cổng
 // Fallback khi component con crash lúc render; /board (TV) tự tải lại, trang thường có nút bấm.
 function ErrorFallback({ error }) {
   const { t } = usePreferences();
-  const isBoard = typeof window !== 'undefined' && window.location.pathname === '/board';
+  const isBoard = typeof window !== 'undefined' && window.location.pathname === `${import.meta.env.BASE_URL}board`;
 
   useEffect(() => {
     if (!isBoard) return;
@@ -28,7 +28,7 @@ function ErrorFallback({ error }) {
           >
             <Icon name="refresh" size={18} /> {t('error.reload')}
           </button>
-          <a href="/" className="btn btn-ghost text-slate-600 dark:text-gray-300">{t('error.home')}</a>
+          <a href={import.meta.env.BASE_URL} className="btn btn-ghost text-slate-600 dark:text-gray-300">{t('error.home')}</a>
         </div>
       )}
       {import.meta.env.DEV && error && (

@@ -3,7 +3,7 @@ export function AuthBackdrop({ children, className = '' }) {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-slate-100 dark:bg-[#0a2540]">
       <img
-        src="/parabol_bkhn.png"
+        src={`${import.meta.env.BASE_URL}parabol_bkhn.png`}
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-80 blur-md dark:opacity-90"
