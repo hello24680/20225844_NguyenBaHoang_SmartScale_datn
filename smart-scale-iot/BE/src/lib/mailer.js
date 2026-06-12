@@ -1,4 +1,15 @@
 const nodemailer = require('nodemailer');
+const path = require('path');
+
+// Logo thương hiệu nhúng CID inline (Gmail không render SVG) — PNG render từ FE public/logo.svg
+const logoAttachment = {
+  filename: 'logo.png',
+  path: path.join(__dirname, '../assets/logo-email.png'),
+  cid: 'brandlogo',
+};
+const brandHeaderHtml = `
+            <img src="cid:brandlogo" width="44" height="44" alt="" style="display:inline-block;vertical-align:middle;" />
+            <span style="font-size:22px;font-weight:bold;color:#0d9fe7;letter-spacing:0.5px;vertical-align:middle;padding-left:8px;">Smart Scale</span>`;
 
 // Tạo transporter 1 lần, lazy (sau khi dotenv đã load ở server.js).
 let transporter = null;
@@ -23,8 +34,7 @@ const buildCodeEmailHtml = ({ intro, code }) => `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f3f4f6;padding:24px 0;">
       <tr><td align="center">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:16px;font-family:Arial,Helvetica,sans-serif;">
-          <tr><td align="center" style="padding:36px 24px 4px;">
-            <span style="font-size:22px;font-weight:bold;color:#0d9fe7;letter-spacing:0.5px;">⚖️ Smart Scale</span>
+          <tr><td align="center" style="padding:36px 24px 4px;">${brandHeaderHtml}
           </td></tr>
           <tr><td align="center" style="padding:12px 24px 0;">
             <h1 style="margin:0;font-size:26px;color:#111827;font-weight:bold;">Mã xác thực</h1>
@@ -64,6 +74,7 @@ const sendResetCode = async (email, code) => {
     to: email,
     subject: '【Smart Scale】Mã xác thực đặt lại mật khẩu',
     html: buildCodeEmailHtml({ intro: 'Mã xác thực để đặt lại mật khẩu của bạn đã được tạo.', code }),
+    attachments: [logoAttachment],
   });
 };
 
@@ -75,6 +86,7 @@ const sendRegisterCode = async (email, code) => {
     to: email,
     subject: '【Smart Scale】Mã xác thực đăng ký tài khoản',
     html: buildCodeEmailHtml({ intro: 'Mã xác thực để đăng ký tài khoản Smart Scale của bạn đã được tạo.', code }),
+    attachments: [logoAttachment],
   });
 };
 
@@ -89,7 +101,7 @@ const formatVNDateTime = (date) => {
   return `${p('day')}/${p('month')}/${p('year')} ${p('hour')}:${p('minute')}`;
 };
 
-// Gửi email kết quả 1 lượt cân (cân nặng kg + thời điểm). Brand = wordmark chữ (Gmail chặn SVG/data-URI).
+// Gửi email kết quả 1 lượt cân (cân nặng kg + thời điểm).
 const sendWeighInNotification = async (email, { name, weight, timestamp }) => {
   const from = process.env.MAIL_FROM || `Smart Scale <${process.env.MAIL_USER}>`;
   const kg = Number(weight).toFixed(2);
@@ -100,8 +112,7 @@ const sendWeighInNotification = async (email, { name, weight, timestamp }) => {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f3f4f6;padding:24px 0;">
       <tr><td align="center">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:16px;font-family:Arial,Helvetica,sans-serif;">
-          <tr><td align="center" style="padding:36px 24px 4px;">
-            <span style="font-size:24px;font-weight:bold;color:#0d9fe7;letter-spacing:0.5px;">Smart Scale</span>
+          <tr><td align="center" style="padding:36px 24px 4px;">${brandHeaderHtml}
           </td></tr>
           <tr><td align="center" style="padding:12px 24px 0;">
             <h1 style="margin:0;font-size:24px;color:#111827;font-weight:bold;">Kết quả lượt cân</h1>
@@ -136,6 +147,7 @@ const sendWeighInNotification = async (email, { name, weight, timestamp }) => {
     to: email,
     subject: `【Smart Scale】Kết quả cân: ${kg} kg`,
     html,
+    attachments: [logoAttachment],
   });
 };
 
