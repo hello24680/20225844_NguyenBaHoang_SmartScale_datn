@@ -270,10 +270,14 @@ paths:
   /weights:
     get:
       tags: [Weights]
-      summary: Lịch sử cân (admin → tất cả · user → của mình)
+      summary: Lịch sử cân — phân trang + lọc server-side (admin → tất cả · user → của mình)
       parameters:
         - { name: limit, in: query, schema: { type: integer, default: 50 } }
         - { name: offset, in: query, schema: { type: integer, default: 0 } }
+        - { name: status, in: query, schema: { type: string, enum: [stable, unstable] } }
+        - { name: from, in: query, description: 'Mốc bắt đầu (epoch ms, >=)', schema: { type: integer } }
+        - { name: to, in: query, description: 'Mốc kết thúc (epoch ms, <)', schema: { type: integer } }
+        - { name: q, in: query, description: 'Lọc theo số kg (làm tròn xuống → [floor, floor+1))', schema: { type: number } }
       responses:
         '200':
           description: OK
@@ -283,7 +287,17 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
-                  data: { type: array, items: { $ref: '#/components/schemas/WeightRecord' } }
+                  data:
+                    type: object
+                    properties:
+                      rows: { type: array, items: { $ref: '#/components/schemas/WeightRecord' } }
+                      total: { type: integer }
+  /weights/stats:
+    get:
+      tags: [Weights]
+      summary: Thống kê toàn tập của chủ sở hữu (admin → toàn DB · user → của mình)
+      responses:
+        '200': { description: 'OK — data: { total, max, min, newest }' }
   /weights/{id}:
     delete:
       tags: [Weights]
