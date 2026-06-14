@@ -32,16 +32,21 @@
 | BB-11 | Không token | GET /auth/me trần | 401 | ✅ Pass (12/06) |
 | BB-12 | Token rác | Bearer `rac.rac.rac` | 401 | ✅ Pass (12/06) |
 
-## 3. Lịch sử cân `GET /weights` — biên limit/offset (fixture: user mới có đúng 3 record)
+## 3. Lịch sử cân `GET /weights` — phân trang + lọc server-side (fixture: user mới có đúng 3 record: 60/61/62 kg, đều stable)
+
+> Từ 14/06: `data` đổi shape `[]` → `{ rows, total }` (phân trang server-side). `total` = đếm thật theo filter; bổ sung lọc `status` / `from` / `to` / `q` (kg) + endpoint `/weights/stats`.
 
 | Mã | Phân vùng / biên | Đầu vào | Kỳ vọng | Kết quả |
 |----|------------------|---------|---------|---------|
-| BB-13 | Phân quyền dữ liệu | token user thường | 200, chỉ 3 record CỦA MÌNH | ✅ Pass (12/06) |
-| BB-14 | limit trong vùng | `?limit=2` | đúng 2 record mới nhất (sort desc) | ✅ Pass (12/06) |
-| BB-15 | offset | `?limit=2&offset=2` | 1 record còn lại | ✅ Pass (12/06) |
-| BB-16 | limit không phải số | `?limit=abc` | không lỗi — dùng default 50 | ✅ Pass (12/06) |
-| BB-17 | Biên limit=0 | `?limit=0` | không lỗi — default 50 | ✅ Pass (12/06) |
-| BB-18 | limit âm | `?limit=-1` | không được 5xx (xử lý an toàn) | ✅ Pass (12/06) — 200, Prisma hiểu là "N cuối" |
+| BB-13 | Phân quyền dữ liệu | token user thường | 200, `rows`=3 + `total`=3 CỦA MÌNH | ✅ Pass (14/06) |
+| BB-14 | limit trong vùng | `?limit=2` | `rows`=2 mới nhất, `total` vẫn 3 | ✅ Pass (14/06) |
+| BB-15 | offset | `?limit=2&offset=2` | `rows`=1 còn lại | ✅ Pass (14/06) |
+| BB-16 | limit không phải số | `?limit=abc` | không lỗi — default 50 (`rows`=3) | ✅ Pass (14/06) |
+| BB-17 | Biên limit=0 | `?limit=0` | không lỗi — default 50 (`rows`=3) | ✅ Pass (14/06) |
+| BB-18 | limit âm | `?limit=-1` | không được 5xx (xử lý an toàn) | ✅ Pass (14/06) |
+| BB-18a | Lọc trạng thái | `?status=stable` | `rows`=3 (đều stable) | ✅ Pass (14/06) |
+| BB-18b | Lọc theo số kg | `?q=61` | chỉ lượt 61.x kg (`rows`=1) | ✅ Pass (14/06) |
+| BB-18c | Thống kê | `GET /weights/stats` | `total`=3, `max`=62, `min`=60 | ✅ Pass (14/06) |
 | BB-19 | Phân quyền hành động | user thường DELETE /weights/:id | 403 (chỉ admin) | ✅ Pass (12/06) |
 | BB-20 | Không token | GET /weights trần | 401 | ✅ Pass (12/06) |
 

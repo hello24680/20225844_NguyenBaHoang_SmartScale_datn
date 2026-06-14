@@ -99,19 +99,27 @@ async function cleanup() {
   for (let i = 0; i < 3; i++) {
     await prisma.weightRecord.create({ data: { deviceId: DEV, weight: 60 + i, status: 'stable', userId: me.id, timestamp: new Date(Date.now() - i * 60000) } });
   }
+  // shape MỚI: data = { rows, total } (phân trang server-side)
   r = await api('GET', '/weights', { token });
-  ok('BB-13', 'user thuong chi thay record cua minh (3)', r.status === 200 && r.json.data.length === 3);
+  ok('BB-13', 'user thuong chi thay record cua minh (rows=3, total=3)', r.status === 200 && r.json.data.rows.length === 3 && r.json.data.total === 3);
   r = await api('GET', '/weights?limit=2', { token });
   // weight là Decimal(6,3) → JSON trả chuỗi "60" → so sánh qua Number()
-  ok('BB-14', 'limit=2 -> dung 2 record moi nhat', r.status === 200 && r.json.data.length === 2 && Number(r.json.data[0].weight) === 60);
+  ok('BB-14', 'limit=2 -> rows=2 moi nhat, total van 3', r.status === 200 && r.json.data.rows.length === 2 && r.json.data.total === 3 && Number(r.json.data.rows[0].weight) === 60);
   r = await api('GET', '/weights?limit=2&offset=2', { token });
-  ok('BB-15', 'offset=2 -> 1 record con lai', r.status === 200 && r.json.data.length === 1);
+  ok('BB-15', 'offset=2 -> 1 record con lai', r.status === 200 && r.json.data.rows.length === 1);
   r = await api('GET', '/weights?limit=abc', { token });
-  ok('BB-16', 'limit khong phai so -> dung default 50 (tra 3)', r.status === 200 && r.json.data.length === 3);
+  ok('BB-16', 'limit khong phai so -> default 50 (rows=3)', r.status === 200 && r.json.data.rows.length === 3);
   r = await api('GET', '/weights?limit=0', { token });
-  ok('BB-17', 'bien limit=0 -> default 50 (tra 3, khong loi)', r.status === 200 && r.json.data.length === 3);
+  ok('BB-17', 'bien limit=0 -> default 50 (rows=3, khong loi)', r.status === 200 && r.json.data.rows.length === 3);
   r = await api('GET', '/weights?limit=-1', { token });
   ok('BB-18', 'limit am -> khong duoc 5xx (an toan)', r.status < 500, `status=${r.status}`);
+  // lọc server-side mới: status, q (kg làm tròn xuống → [floor, floor+1)), + endpoint /stats
+  r = await api('GET', '/weights?status=stable', { token });
+  ok('BB-18a', 'loc status=stable -> ca 3 (deu stable)', r.status === 200 && r.json.data.rows.length === 3);
+  r = await api('GET', '/weights?q=61', { token });
+  ok('BB-18b', 'q=61 -> chi luot 61.x kg (1 record)', r.status === 200 && r.json.data.rows.length === 1 && Number(r.json.data.rows[0].weight) === 61);
+  r = await api('GET', '/weights/stats', { token });
+  ok('BB-18c', '/stats -> total=3, max=62, min=60', r.status === 200 && r.json.data.total === 3 && Number(r.json.data.max) === 62 && Number(r.json.data.min) === 60);
   const recId = (await prisma.weightRecord.findFirst({ where: { deviceId: DEV } })).id;
   r = await api('DELETE', `/weights/${recId}`, { token });
   ok('BB-19', 'user thuong xoa record -> 403 (chi admin)', r.status === 403);
