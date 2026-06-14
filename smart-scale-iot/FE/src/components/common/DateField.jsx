@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Icon } from '../Icon';
 import { usePreferences } from '../../hooks/usePreferences';
 
@@ -31,7 +32,7 @@ const parseText = (text, lang) => {
   return `${y}-${pad(m)}-${pad(d)}`;
 };
 
-// Date field gõ tay được + lịch popup (dropdown tháng/năm để nhảy nhanh — hợp ngày sinh).
+// Date field gõ tay được + lịch popup (mũi tên đổi tháng · bấm tiêu đề mở lưới năm cuộn gọn — hợp ngày sinh).
 // value: 'YYYY-MM-DD' | '' | null ; onChange(iso | null). Giữ nguyên hợp đồng với input[type=date] cũ.
 export const DateField = ({ value, onChange, className = '' }) => {
   const { t, lang } = usePreferences();
@@ -40,6 +41,7 @@ export const DateField = ({ value, onChange, className = '' }) => {
 
   const [today] = useState(() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() }; });
   const [open, setOpen] = useState(false);
+  const [yearView, setYearView] = useState(false);
   const [text, setText] = useState(() => fmtText(parseISO(value), lang));
   const [view, setView] = useState(() => {
     const s = parseISO(value);
@@ -79,8 +81,18 @@ export const DateField = ({ value, onChange, className = '' }) => {
   const openPicker = () => {
     const s = parseISO(value);
     setView(s ? { y: s.y, m: s.m - 1 } : { y: today.y, m: today.m });
+    setYearView(false);
     setOpen((o) => !o);
   };
+
+  // Đổi tháng bằng mũi tên (tự cuộn năm, kẹp trong [MIN_YEAR, năm nay])
+  const shiftMonth = (delta) => setView((v) => {
+    const base = new Date(v.y, v.m + delta, 1);
+    const y = base.getFullYear();
+    if (y < MIN_YEAR) return { y: MIN_YEAR, m: 0 };
+    if (y > today.y) return { y: today.y, m: 11 };
+    return { y, m: base.getMonth() };
+  });
 
   const pick = (day) => {
     const iso = `${view.y}-${pad(view.m + 1)}-${pad(day)}`;
@@ -96,7 +108,7 @@ export const DateField = ({ value, onChange, className = '' }) => {
   for (let i = 0; i < lead; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
-  const SELECT = "text-sm font-medium bg-transparent dark:bg-[#111618] border border-gray-200 dark:border-gray-700 rounded-md px-2 py-1 cursor-pointer outline-none focus:ring-1 focus:ring-primary text-gray-900 dark:text-white";
+  const navBtn = "size-8 rounded-md flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors";
 
   return (
     <div className="relative" ref={ref}>
@@ -121,44 +133,65 @@ export const DateField = ({ value, onChange, className = '' }) => {
 
       {open && (
         <div className="absolute z-30 mt-1 w-64 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111618] shadow-lg p-3 animate-in fade-in">
-          <div className="flex items-center gap-2 mb-2">
-            <select value={view.m} onChange={(e) => setView((v) => ({ ...v, m: Number(e.target.value) }))} className={`${SELECT} flex-1`}>
-              {monthNames.map((nm, i) => <option key={i} value={i}>{nm}</option>)}
-            </select>
-            <select value={view.y} onChange={(e) => setView((v) => ({ ...v, y: Number(e.target.value) }))} className={SELECT}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+          {/* Header: ‹  Tháng Năm  › — bấm tiêu đề để mở/đóng lưới chọn năm */}
+          <div className="flex items-center justify-between mb-2">
+            <button type="button" onClick={() => shiftMonth(-1)} className={navBtn} aria-label="prev"><ChevronLeft className="w-4 h-4" /></button>
+            <button type="button" onClick={() => setYearView((v) => !v)}
+              className="text-sm font-semibold text-gray-900 dark:text-white hover:text-primary px-2 py-1 rounded-md transition-colors">
+              {monthNames[view.m]} {view.y}
+            </button>
+            <button type="button" onClick={() => shiftMonth(1)} className={navBtn} aria-label="next"><ChevronRight className="w-4 h-4" /></button>
           </div>
 
-          <div className="grid grid-cols-7 gap-0.5 mb-1">
-            {weekdays.map((w) => <div key={w} className="text-[11px] text-gray-400 text-center py-1">{w}</div>)}
-          </div>
-          <div className="grid grid-cols-7 gap-0.5">
-            {cells.map((d, i) => {
-              if (d === null) return <div key={`e${i}`} />;
-              const isSel = sel && sel.y === view.y && sel.m - 1 === view.m && sel.d === d;
-              const isToday = today.y === view.y && today.m === view.m && today.d === d;
-              return (
+          {yearView ? (
+            <div className="max-h-44 overflow-y-auto custom-scrollbar grid grid-cols-4 gap-1">
+              {years.map((y) => (
                 <button
-                  key={d}
+                  key={y}
                   type="button"
-                  onClick={() => pick(d)}
-                  className={`size-8 rounded-md text-sm flex items-center justify-center transition-colors ${
-                    isSel ? 'bg-primary text-white font-semibold'
-                      : isToday ? 'text-primary font-semibold ring-1 ring-primary/40'
-                        : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                  onClick={() => { setView((v) => ({ ...v, y })); setYearView(false); }}
+                  className={`py-1.5 rounded-md text-sm transition-colors ${
+                    y === view.y ? 'bg-primary text-white font-semibold'
+                      : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
                   }`}
                 >
-                  {d}
+                  {y}
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-7 gap-0.5 mb-1">
+                {weekdays.map((w) => <div key={w} className="text-[11px] text-gray-400 text-center py-1">{w}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-0.5">
+                {cells.map((d, i) => {
+                  if (d === null) return <div key={`e${i}`} />;
+                  const isSel = sel && sel.y === view.y && sel.m - 1 === view.m && sel.d === d;
+                  const isToday = today.y === view.y && today.m === view.m && today.d === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => pick(d)}
+                      className={`size-8 rounded-md text-sm flex items-center justify-center transition-colors ${
+                        isSel ? 'bg-primary text-white font-semibold'
+                          : isToday ? 'text-primary font-semibold ring-1 ring-primary/40'
+                            : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-sm">
             <button type="button" onClick={() => { onChange(null); setText(''); setOpen(false); }}
               className="text-gray-500 dark:text-gray-400 hover:text-rose-500 transition-colors">{t('date.clear')}</button>
-            <button type="button" onClick={() => { onChange(`${today.y}-${pad(today.m + 1)}-${pad(today.d)}`); setText(fmtText({ y: today.y, m: today.m + 1, d: today.d }, lang)); setView({ y: today.y, m: today.m }); setOpen(false); }}
+            <button type="button" onClick={() => { onChange(`${today.y}-${pad(today.m + 1)}-${pad(today.d)}`); setText(fmtText({ y: today.y, m: today.m + 1, d: today.d }, lang)); setView({ y: today.y, m: today.m }); setYearView(false); setOpen(false); }}
               className="text-primary font-medium hover:underline">{t('date.today')}</button>
           </div>
         </div>
