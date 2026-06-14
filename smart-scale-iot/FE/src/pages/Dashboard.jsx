@@ -29,7 +29,10 @@ const computePeriod = (mode, nowMs, t) => {
 export const Dashboard = ({ currentRecord, history, unit, setUnit, lastUpdated, onRefresh, refreshing }) => {
   const { t } = usePreferences();
   const [mode, setMode] = useState('month');      // 'week' | 'month' (mặc định tháng này)
-  const [now] = useState(() => Date.now());        // chốt mốc thời gian 1 lần (tránh impure render)
+  // Mốc "bây giờ" = thời điểm App cập nhật gần nhất (poll mỗi 1') → kỳ TỰ NHẢY sang tuần/tháng mới
+  // khi qua ranh giới thời gian mà không cần F5; trước lần load đầu (lastUpdated=0) dùng mốc lúc mount.
+  const [mountNow] = useState(() => Date.now());
+  const now = lastUpdated || mountNow;
   const [periodRows, setPeriodRows] = useState([]);
   const [loading, setLoading] = useState(true);
 
