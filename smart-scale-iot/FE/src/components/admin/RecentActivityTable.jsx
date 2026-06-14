@@ -1,25 +1,14 @@
-import { useState } from 'react';
 import { usePreferences } from '../../hooks/usePreferences';
 import { Pagination } from '../historyLog/Pagination';
 
 const LEVEL = { info: 'text-gray-500', warn: 'text-amber-500', error: 'text-red-500' };
-const ITEMS_PER_PAGE = 10;
 
-export const RecentActivityTable = ({ rows, devices, deviceFilter, onFilter }) => {
+// Controlled: `rows` là ĐÚNG trang hiện tại (server đã cắt theo offset/limit),
+// `total` = tổng device_logs thật theo filter → phân trang server-side, đổi trang = refetch.
+export const RecentActivityTable = ({ rows, total, currentPage, itemsPerPage, onPageChange, devices, deviceFilter, onFilter }) => {
   const { t, lang } = usePreferences();
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
-
-  const [currentPage, setCurrentPage] = useState(1);
-  // Đổi filter / nạp lại dữ liệu (rows đổi tham chiếu) → về trang 1 (tránh kẹt ở trang rỗng).
-  // Chỉnh state ngay trong render thay vì useEffect — tránh cascading re-render (React 19).
-  const [prevRows, setPrevRows] = useState(rows);
-  if (rows !== prevRows) {
-    setPrevRows(rows);
-    setCurrentPage(1);
-  }
-
-  const totalPages = Math.ceil(rows.length / ITEMS_PER_PAGE);
-  const paginatedRows = rows.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const totalPages = Math.max(1, Math.ceil(total / itemsPerPage));
 
   return (
     <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
@@ -31,7 +20,7 @@ export const RecentActivityTable = ({ rows, devices, deviceFilter, onFilter }) =
           {devices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.name}</option>)}
         </select>
       </div>
-      {rows.length === 0 ? (
+      {total === 0 ? (
         <p className="text-sm text-gray-400 py-6 text-center">{t('act.none')}</p>
       ) : (
         <>
@@ -46,7 +35,7 @@ export const RecentActivityTable = ({ rows, devices, deviceFilter, onFilter }) =
                 </tr>
               </thead>
               <tbody>
-                {paginatedRows.map((r) => (
+                {rows.map((r) => (
                   <tr key={r.id} className="border-b border-gray-100 dark:border-gray-800/50">
                     <td className="py-2 pr-4 whitespace-nowrap text-gray-500 dark:text-gray-400 text-xs">{new Date(r.timestamp).toLocaleString(locale)}</td>
                     <td className={`py-2 pr-4 font-medium ${LEVEL[r.level] || 'text-gray-500'}`}>{r.level}</td>
@@ -59,9 +48,9 @@ export const RecentActivityTable = ({ rows, devices, deviceFilter, onFilter }) =
           </div>
           <Pagination
             currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-            itemsPerPage={ITEMS_PER_PAGE}
-            totalItems={rows.length}
+            setCurrentPage={onPageChange}
+            itemsPerPage={itemsPerPage}
+            totalItems={total}
             totalPages={totalPages}
           />
         </>
