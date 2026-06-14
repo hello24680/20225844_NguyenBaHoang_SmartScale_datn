@@ -465,12 +465,13 @@ paths:
   /admin/activity:
     get:
       tags: [Admin]
-      summary: Nhật ký thao tác/sự kiện gần nhất (device_logs)
+      summary: Nhật ký thao tác/sự kiện (device_logs), phân trang server-side → data = { rows, total }
       parameters:
         - { name: deviceId, in: query, required: false, schema: { type: string } }
-        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
       responses:
-        '200': { description: OK }
+        '200': { description: 'OK — data: { rows: DeviceLog[], total: integer }' }
   /admin/devices/{id}:
     get:
       tags: [Admin]
