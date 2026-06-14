@@ -30,8 +30,6 @@ export const WeightChart = ({ data, unit, mode, onModeChange, periodLabel, loadi
     })
     .sort((a, b) => a.ts - b.ts);
 
-  const latestVal = points.length ? points[points.length - 1].value : 0;
-
   // Trục Y: từ 0, vạch mỗi 20, trần làm tròn lên bội số 20.
   const maxVal = points.reduce((m, p) => Math.max(m, p.value), 0);
   const yMax = Math.max(20, Math.ceil((maxVal + 1) / 20) * 20);
@@ -43,11 +41,7 @@ export const WeightChart = ({ data, unit, mode, onModeChange, periodLabel, loadi
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <p className="text-gray-900 dark:text-white text-base font-semibold">{t('dash.weightOverTime')}</p>
-          <p className="text-gray-500 dark:text-[#9cb0ba] text-sm mt-1">
-            <span className="font-medium">{periodLabel}</span>
-            <span className="mx-1.5">·</span>
-            <span className="text-gray-700 dark:text-gray-300 font-medium">{t('dash.chartLatest', { weight: `${latestVal} ${unit}` })}</span>
-          </p>
+          <p className="text-gray-500 dark:text-[#9cb0ba] text-sm mt-1 font-medium">{periodLabel}</p>
         </div>
         <div className="flex rounded-lg bg-gray-100 dark:bg-[#283339] p-1">
           {MODES.map((r) => (
