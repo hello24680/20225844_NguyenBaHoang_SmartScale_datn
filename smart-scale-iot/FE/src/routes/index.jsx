@@ -50,7 +50,7 @@ export const AppRoutes = ({
       } />
       <Route path="/history" element={
         <PrivateRoute>
-          <HistoryLog history={history} unit={unit} onDataChange={onDataChange} />
+          <HistoryLog unit={unit} onDataChange={onDataChange} />
         </PrivateRoute>
       } />
       <Route path="/profile" element={
