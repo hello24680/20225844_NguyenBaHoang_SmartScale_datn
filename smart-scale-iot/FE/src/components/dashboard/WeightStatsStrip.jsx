@@ -1,28 +1,23 @@
-import { useState } from 'react';
 import { Icon } from '../Icon';
 import { usePreferences } from '../../hooks/usePreferences';
 import { convertWeightUnit, formatWeight, filterRealWeighIns } from '../../utils/weightHandlers';
 
-const WINDOW_DAYS = 30;
 const PRIMARY_TONE = 'text-primary bg-primary/10';
 
-// Dải thống kê ngang — tính 100% từ history sẵn có (không cần BE mới)
-export const WeightStatsStrip = ({ history, unit }) => {
+// Dải thống kê ngang — tính trên dữ liệu KỲ đang chọn (data = bản ghi trong kỳ, server-side).
+export const WeightStatsStrip = ({ data, unit, periodLabel }) => {
   const { t } = usePreferences();
-  const [now] = useState(() => Date.now()); // chốt mốc thời gian 1 lần (tránh impure trong render)
-  const cutoff = now - WINDOW_DAYS * 24 * 60 * 60 * 1000;
-  // Bỏ lượt cân không phải số đo người thật (cùng quy tắc filterRealWeighIns với đồ thị) → chỉ số khớp.
-  const valid = filterRealWeighIns(history);
-  const inWindow = valid.filter((d) => d.timestamp >= cutoff);
+  // Bỏ lượt cân không phải số đo người thật (cùng quy tắc với đồ thị) → chỉ số khớp.
+  const valid = filterRealWeighIns(data);
 
   let stat = null;
   if (valid.length > 0) {
-    const latest = valid[0].weight; // valid desc → [0] là lượt hợp lệ mới nhất
-    const sorted = inWindow.slice().sort((a, b) => a.timestamp - b.timestamp);
-    const first = sorted[0]?.weight ?? latest; // đầu kỳ trong cửa sổ
+    const asc = valid.slice().sort((a, b) => a.timestamp - b.timestamp);
+    const first = asc[0].weight;                  // đầu kỳ
+    const latest = asc[asc.length - 1].weight;     // mới nhất trong kỳ
     const change = latest - first;
-    const avg = inWindow.length ? inWindow.reduce((s, d) => s + d.weight, 0) / inWindow.length : latest;
-    stat = { latest, change, avg, count: inWindow.length };
+    const avg = valid.reduce((s, d) => s + d.weight, 0) / valid.length;
+    stat = { latest, change, avg, count: valid.length };
   }
 
   const w = (kg) => `${formatWeight(convertWeightUnit(kg, 'kg', unit))} ${unit}`;
@@ -37,15 +32,17 @@ export const WeightStatsStrip = ({ history, unit }) => {
   const tiles = stat
     ? [
         { icon: 'scale', tone: PRIMARY_TONE, label: t('dash.stat.latest'), value: w(stat.latest) },
-        { icon: changeIcon, tone: changeTone, label: t('dash.stat.change', { days: WINDOW_DAYS }), value: w(Math.abs(stat.change)) },
+        { icon: changeIcon, tone: changeTone, label: t('dash.stat.change'), value: w(Math.abs(stat.change)) },
         { icon: 'monitoring', tone: PRIMARY_TONE, label: t('dash.stat.avg'), value: w(stat.avg) },
-        { icon: 'history', tone: PRIMARY_TONE, label: t('dash.stat.count', { days: WINDOW_DAYS }), value: t('dash.stat.times', { n: stat.count }) },
+        { icon: 'history', tone: PRIMARY_TONE, label: t('dash.stat.count'), value: t('dash.stat.times', { n: stat.count }) },
       ]
     : [];
 
   return (
     <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6">
-      <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('dash.statsTitle')}</h3>
+      <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">
+        {t('dash.statsTitle')} <span className="text-gray-400 dark:text-[#9cb0ba] font-normal">· {periodLabel}</span>
+      </h3>
       {stat ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {tiles.map((tile) => (

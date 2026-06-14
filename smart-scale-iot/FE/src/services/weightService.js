@@ -24,6 +24,15 @@ const getHistoryPage = async ({ page = 1, limit = 10, status, rangeDays, q } = {
   return { rows: res.rows.map(mapRecord), total: res.total };
 };
 
+// Lấy mọi bản ghi trong cửa sổ [from, to) (epoch ms) — cho biểu đồ Dashboard theo kỳ (tuần/tháng).
+const getRange = async ({ from, to } = {}) => {
+  const params = new URLSearchParams({ limit: '5000' });
+  if (from) params.set('from', String(from));
+  if (to) params.set('to', String(to));
+  const res = await apiClient.get(`/api/v1/weights?${params.toString()}`);
+  return res.rows.map(mapRecord);
+};
+
 // Thống kê toàn tập của chủ sở hữu (admin = toàn DB) → { total, max, min, newest }
 const getWeightStats = async () => apiClient.get('/api/v1/weights/stats');
 
@@ -32,4 +41,4 @@ const deleteWeight = async (id) => {
   return await apiClient.delete(`/api/v1/weights/${id}`);
 };
 
-export const weightService = { getHistory, getHistoryPage, getWeightStats, deleteWeight };
+export const weightService = { getHistory, getHistoryPage, getRange, getWeightStats, deleteWeight };

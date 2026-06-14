@@ -1,45 +1,38 @@
-import { useState } from 'react';
 import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { usePreferences } from '../../hooks/usePreferences';
-import { convertWeightUnit } from '../../utils/weightHandlers';
+import { convertWeightUnit, filterRealWeighIns } from '../../utils/weightHandlers';
 
-const RANGES = [
-  { days: 7, key: 'dash.range.7' },
-  { days: 30, key: 'dash.range.30' },
-  { days: 90, key: 'dash.range.90' },
+const MODES = [
+  { m: 'week', key: 'dash.period.week' },
+  { m: 'month', key: 'dash.period.month' },
 ];
 
 const pad = (n) => String(n).padStart(2, '0');
-const fmtDate = (ts) => {
-  const d = new Date(ts);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
-};
-// Tooltip: ngày + giờ để phân biệt nhiều lượt cân CÙNG ngày (cùng nhãn trục X)
-const fmtDateTime = (ts) => {
-  const d = new Date(ts);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+const fmtDate = (ts) => { const d = new Date(ts); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
 
-// Biểu đồ cân nặng theo thời gian (mỗi lượt cân = 1 điểm, nối đường)
-export const WeightChart = ({ data, unit }) => {
+// Biểu đồ cân nặng theo kỳ (tuần/tháng). data = bản ghi trong kỳ (server-side).
+// Gộp TRUNG BÌNH theo ngày → 1 điểm/ngày (1 ngày cân nhiều lần → 1 điểm); muốn chi tiết xem History Log.
+export const WeightChart = ({ data, unit, mode, onModeChange, periodLabel, loading }) => {
   const { t } = usePreferences();
-  const [rangeDays, setRangeDays] = useState(30);
-  const [now] = useState(() => Date.now()); // chốt mốc thời gian 1 lần (tránh impure trong render)
-  const cutoff = now - rangeDays * 24 * 60 * 60 * 1000;
 
-  // Lọc theo cửa sổ + sort tăng dần; dataKey X = `ts` duy nhất (tránh recharts gộp lượt cùng ngày).
-  const points = data
-    .filter((d) => d.timestamp >= cutoff)
-    .slice()
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .map((d) => ({
-      ts: d.timestamp,
-      value: Number(convertWeightUnit(d.weight, 'kg', unit).toFixed(2)),
-    }));
+  // Bỏ lượt không phải số đo người thật (0kg/partial) rồi gộp trung bình theo ngày.
+  const valid = filterRealWeighIns(data);
+  const byDay = {};
+  valid.forEach((d) => {
+    const dt = new Date(d.timestamp);
+    const key = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+    (byDay[key] = byDay[key] || []).push(Number(convertWeightUnit(d.weight, 'kg', unit)));
+  });
+  const points = Object.keys(byDay)
+    .map((k) => {
+      const vals = byDay[k];
+      return { ts: Number(k), value: Number((vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(2)) };
+    })
+    .sort((a, b) => a.ts - b.ts);
 
   const latestVal = points.length ? points[points.length - 1].value : 0;
 
-  // Trục Y: bắt đầu từ 0, mỗi vạch 20 (đơn vị hiện tại); trần làm tròn lên bội số 20.
+  // Trục Y: từ 0, vạch mỗi 20, trần làm tròn lên bội số 20.
   const maxVal = points.reduce((m, p) => Math.max(m, p.value), 0);
   const yMax = Math.max(20, Math.ceil((maxVal + 1) / 20) * 20);
   const yTicks = [];
@@ -51,16 +44,18 @@ export const WeightChart = ({ data, unit }) => {
         <div>
           <p className="text-gray-900 dark:text-white text-base font-semibold">{t('dash.weightOverTime')}</p>
           <p className="text-gray-500 dark:text-[#9cb0ba] text-sm mt-1">
+            <span className="font-medium">{periodLabel}</span>
+            <span className="mx-1.5">·</span>
             <span className="text-gray-700 dark:text-gray-300 font-medium">{t('dash.chartLatest', { weight: `${latestVal} ${unit}` })}</span>
           </p>
         </div>
         <div className="flex rounded-lg bg-gray-100 dark:bg-[#283339] p-1">
-          {RANGES.map((r) => (
+          {MODES.map((r) => (
             <button
-              key={r.days}
-              onClick={() => setRangeDays(r.days)}
+              key={r.m}
+              onClick={() => onModeChange(r.m)}
               className={`px-3 py-1 text-xs font-medium rounded-md transition-all active:scale-[0.98] ${
-                rangeDays === r.days
+                mode === r.m
                   ? 'bg-white dark:bg-[#111618] shadow-sm text-gray-900 dark:text-white'
                   : 'text-gray-500 dark:text-[#9cb0ba] hover:text-gray-700 dark:hover:text-white'
               }`}
@@ -72,9 +67,13 @@ export const WeightChart = ({ data, unit }) => {
       </div>
 
       <div className="flex-1 w-full min-h-50">
-        {points.length === 0 ? (
+        {loading && points.length === 0 ? (
+          <div className="h-full flex items-center justify-center">
+            <span className="loading loading-spinner loading-md text-primary" />
+          </div>
+        ) : points.length === 0 ? (
           <div className="h-full flex items-center justify-center text-gray-400 dark:text-[#9cb0ba] text-sm">
-            {t('dash.noChartData', { days: rangeDays })}
+            {t('dash.noChartData')}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -93,7 +92,7 @@ export const WeightChart = ({ data, unit }) => {
               <Tooltip
                 contentStyle={{ backgroundColor: '#111618', borderColor: '#333', borderRadius: 8, color: '#fff' }}
                 itemStyle={{ color: '#fff' }}
-                labelFormatter={(ts) => t('dash.chartTooltipDate', { date: fmtDateTime(ts) })}
+                labelFormatter={(ts) => t('dash.chartTooltipDate', { date: fmtDate(ts) })}
                 formatter={(value) => [`${value} ${unit}`, t('dash.chartTooltipWeight')]}
               />
               <Area type="monotone" dataKey="value" stroke="#0d9fe7" strokeWidth={2.5} fill="url(#wColor)" fillOpacity={1}
