@@ -132,7 +132,7 @@ export const DateField = ({ value, onChange, className = '' }) => {
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-64 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111618] shadow-lg p-3 animate-in fade-in">
+        <div className="absolute z-30 bottom-full mb-1 w-64 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111618] shadow-lg p-3 animate-in fade-in">
           {/* Header: ‹  Tháng Năm  › — bấm tiêu đề để mở/đóng lưới chọn năm */}
           <div className="flex items-center justify-between mb-2">
             <button type="button" onClick={() => shiftMonth(-1)} className={navBtn} aria-label="prev"><ChevronLeft className="w-4 h-4" /></button>
