@@ -199,13 +199,22 @@ const listDevices = async () => {
 };
 
 // Recent activity từ device_logs (gồm cả thao tác admin đã log ở trên). Filter optional theo device.
-const getActivity = async ({ deviceId, limit = 50 } = {}) => {
-  return prisma.deviceLog.findMany({
-    where: deviceId ? { deviceId } : {},
-    orderBy: { timestamp: 'desc' },
-    take: Math.min(Number(limit) || 50, 200),
-    select: { id: true, deviceId: true, level: true, message: true, timestamp: true },
-  });
+// Phân trang server-side: trả { rows, total } để FE hiện tổng thật + duyệt mọi trang (không còn trần cứng).
+const getActivity = async ({ deviceId, limit = 10, offset = 0 } = {}) => {
+  const where = deviceId ? { deviceId } : {};
+  const take = Math.min(Number(limit) || 10, 100);
+  const skip = Math.max(Number(offset) || 0, 0);
+  const [rows, total] = await Promise.all([
+    prisma.deviceLog.findMany({
+      where,
+      orderBy: { timestamp: 'desc' },
+      skip,
+      take,
+      select: { id: true, deviceId: true, level: true, message: true, timestamp: true },
+    }),
+    prisma.deviceLog.count({ where }),
+  ]);
+  return { rows, total };
 };
 
 module.exports = {

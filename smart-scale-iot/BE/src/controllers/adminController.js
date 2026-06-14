@@ -65,7 +65,7 @@ const listDevices = async (req, res, next) => {
 
 const getActivity = async (req, res, next) => {
   try {
-    res.json({ success: true, data: await adminService.getActivity({ deviceId: req.query.deviceId, limit: req.query.limit }) });
+    res.json({ success: true, data: await adminService.getActivity({ deviceId: req.query.deviceId, limit: req.query.limit, offset: req.query.offset }) });
   } catch (e) { next(e); }
 };
 
