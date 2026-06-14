@@ -1,6 +1,7 @@
 import { Icon } from '../Icon';
 import { usePreferences } from '../../hooks/usePreferences';
 import { formatDate } from '../../utils/weightUtils';
+import { DateField } from '../common/DateField';
 
 const INPUT = "w-full p-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-900 dark:text-white focus:ring-1 focus:ring-primary outline-none";
 const LABEL = "text-gray-500 dark:text-gray-400 text-xs uppercase font-bold";
@@ -45,8 +46,8 @@ export const MetricsCard = ({ userData, isEditing, setUserData }) => {
         <div>
           <Head icon="calendar_month" tone="bg-violet-500/10 text-violet-600 dark:text-violet-400" label={t('prof.birthDate')} />
           {isEditing ? (
-            <input type="date" value={userData.birthDate ? String(userData.birthDate).slice(0, 10) : ''}
-              onChange={(e) => setUserData({ ...userData, birthDate: e.target.value || null })} className={INPUT} />
+            <DateField value={userData.birthDate ? String(userData.birthDate).slice(0, 10) : ''}
+              onChange={(iso) => setUserData({ ...userData, birthDate: iso })} className={INPUT} />
           ) : (
             <p className={VALUE}>{userData.birthDate ? formatDate(userData.birthDate, locale) : t('prof.notSet')}</p>
           )}

@@ -231,6 +231,8 @@ export const translations = {
     'prof.gender.female': 'Female',
     'prof.gender.other': 'Other',
     'prof.birthDate': 'Birth date',
+    'date.today': 'Today',
+    'date.clear': 'Clear',
     'prof.loadFailed': 'Failed to load user profile',
     'prof.saveFailed': 'Failed to save changes. The image may be too large — try a smaller one.',
 
@@ -570,6 +572,8 @@ export const translations = {
     'prof.gender.female': 'Nữ',
     'prof.gender.other': 'Khác',
     'prof.birthDate': 'Ngày sinh',
+    'date.today': 'Hôm nay',
+    'date.clear': 'Xoá',
     'prof.loadFailed': 'Không tải được hồ sơ',
     'prof.saveFailed': 'Lưu thay đổi thất bại. Ảnh có thể quá lớn — thử ảnh nhỏ hơn.',
 
