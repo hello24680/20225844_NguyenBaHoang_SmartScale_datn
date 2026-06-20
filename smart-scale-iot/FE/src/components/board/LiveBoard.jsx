@@ -12,7 +12,8 @@ export function LiveBoard({ variant = 'login' }) {
   const { t } = usePreferences();
   const isTv = variant === 'tv';
   const { rows, status } = useLiveBoard();
-  const shown = rows.slice(0, isTv ? 12 : 7);
+  const latest = rows[0];                       // lượt mới nhất → readout "mặt cân" số to
+  const shown = rows.slice(0, isTv ? 10 : 7);   // TV bớt 2 dòng nhường chỗ readout (tránh tràn màn)
   // Cột cố định (KHÔNG auto) để header + body thẳng hàng tuyệt đối: STT | thời gian (1fr) | cân
   const grid = isTv ? 'grid-cols-[4rem_1fr_8rem]' : 'grid-cols-[3rem_1fr_5rem]';
 
@@ -27,6 +28,22 @@ export function LiveBoard({ variant = 'login' }) {
           }`} />
           {status === 'error' ? t('board.offline') : t('board.live')}
         </span>
+      </div>
+
+      {/* Readout: lượt cân mới nhất — số to "mặt cân", liếc là biết khỏi đọc bảng */}
+      <div className={`border-b border-slate-200/70 px-5 dark:border-white/10 ${isTv ? 'py-7' : 'py-4'}`}>
+        <p className={`font-mono uppercase tracking-wider text-slate-500 dark:text-white/45 ${isTv ? 'text-base' : 'text-[10px]'}`}>{t('board.latestLabel')}</p>
+        <div className="flex items-baseline gap-2">
+          <span className={`font-mono font-bold leading-none tabular-nums ${latest ? 'text-slate-900 dark:text-white' : 'text-slate-300 dark:text-white/25'} ${isTv ? 'text-8xl' : 'text-6xl sm:text-7xl'}`}>
+            {latest ? Number(latest.weight).toFixed(2) : '—.—'}
+          </span>
+          <span className={`font-medium text-slate-500 dark:text-white/55 ${isTv ? 'text-4xl' : 'text-xl'}`}>kg</span>
+        </div>
+        {latest && (
+          <p className={`mt-1 font-mono text-slate-500 dark:text-white/45 ${isTv ? 'text-lg' : 'text-xs'}`}>
+            {fmtTime(latest.timestamp)} · {fmtDate(latest.timestamp)}
+          </p>
+        )}
       </div>
 
       {/* Hàng tiêu đề */}
