@@ -11,10 +11,9 @@ import { formatWeight as formatWeightUtil, formatDate as formatDateUtil, formatT
 const ITEMS_PER_PAGE = 10;
 
 export const HistoryLog = ({ unit = 'kg', onDataChange }) => {
-    const { t, lang } = usePreferences();
+    const { t, locale } = usePreferences();
     const { user } = useAuth();
     const isAdmin = user?.role === 'admin';
-    const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
     // Trang hiện tại + tổng thật (phân trang server-side)
     const [rows, setRows] = useState([]);

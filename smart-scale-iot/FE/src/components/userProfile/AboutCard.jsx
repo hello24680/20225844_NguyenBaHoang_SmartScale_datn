@@ -3,8 +3,7 @@ import { usePreferences } from '../../hooks/usePreferences';
 import { formatDate } from '../../utils/weightUtils';
 
 export const AboutCard = ({ userData, isEditing, setUserData }) => {
-  const { t, lang } = usePreferences();
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const { t, locale } = usePreferences();
   return (
     <div className="bg-white dark:bg-[#111618] rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 p-4 sm:p-6 h-full">
       <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('prof.about')}</h2>

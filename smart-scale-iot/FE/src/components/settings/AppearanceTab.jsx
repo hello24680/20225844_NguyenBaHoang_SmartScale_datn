@@ -40,6 +40,7 @@ export const AppearanceTab = () => {
           <div className="flex gap-2">
             <Seg value="en" current={lang} onClick={() => setLang('en')} label={t('settings.lang.en')} />
             <Seg value="vi" current={lang} onClick={() => setLang('vi')} label={t('settings.lang.vi')} />
+            <Seg value="ja" current={lang} onClick={() => setLang('ja')} label={t('settings.lang.ja')} />
           </div>
         </Card>
       </div>

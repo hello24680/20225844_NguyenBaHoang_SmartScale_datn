@@ -18,14 +18,16 @@ const parseISO = (s) => {
 const fmtText = (parts, lang) => {
   if (!parts) return '';
   const { y, m, d } = parts;
-  return lang === 'vi' ? `${pad(d)}/${pad(m)}/${y}` : `${pad(m)}/${pad(d)}/${y}`;
+  if (lang === 'vi') return `${pad(d)}/${pad(m)}/${y}`;
+  if (lang === 'ja') return `${y}/${pad(m)}/${pad(d)}`;
+  return `${pad(m)}/${pad(d)}/${y}`;
 };
 
 // chuỗi gõ tay → 'YYYY-MM-DD' | null (parse rộng rãi: chấp nhận / - .)
 const parseText = (text, lang) => {
   const parts = text.split(/[/\-.]/).map((x) => Number(x.trim()));
   if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
-  const [d, m, y] = lang === 'vi' ? parts : [parts[1], parts[0], parts[2]];
+  const [d, m, y] = lang === 'vi' ? parts : lang === 'ja' ? [parts[2], parts[1], parts[0]] : [parts[1], parts[0], parts[2]];
   if (y < MIN_YEAR || m < 1 || m > 12 || d < 1 || d > 31) return null;
   const dt = new Date(y, m - 1, d);
   if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null; // ngày thật
@@ -35,8 +37,8 @@ const parseText = (text, lang) => {
 // Date field gõ tay được + lịch popup (mũi tên đổi tháng · bấm tiêu đề mở lưới năm cuộn gọn — hợp ngày sinh).
 // value: 'YYYY-MM-DD' | '' | null ; onChange(iso | null). Giữ nguyên hợp đồng với input[type=date] cũ.
 export const DateField = ({ value, onChange, className = '' }) => {
-  const { t, lang } = usePreferences();
-  const localeTag = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const { t, lang, locale } = usePreferences();
+  const localeTag = locale;
   const ref = useRef(null);
 
   const [today] = useState(() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() }; });
@@ -66,10 +68,10 @@ export const DateField = ({ value, onChange, className = '' }) => {
     [localeTag]
   );
   const years = useMemo(() => { const a = []; for (let y = today.y; y >= MIN_YEAR; y--) a.push(y); return a; }, [today.y]);
-  const weekdays = lang === 'vi' ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const weekdays = lang === 'vi' ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] : lang === 'ja' ? ['日', '月', '火', '水', '木', '金', '土'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
   const sel = parseISO(value);
-  const placeholder = lang === 'vi' ? 'dd/mm/yyyy' : 'mm/dd/yyyy';
+  const placeholder = lang === 'vi' ? 'dd/mm/yyyy' : lang === 'ja' ? 'yyyy/mm/dd' : 'mm/dd/yyyy';
 
   const commitText = () => {
     if (text.trim() === '') { onChange(null); return; }

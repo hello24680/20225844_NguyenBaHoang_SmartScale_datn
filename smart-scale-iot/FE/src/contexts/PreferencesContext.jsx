@@ -6,6 +6,9 @@ import { translations } from '../i18n/translations';
 // Preferences của user (client-side, localStorage): theme sáng/tối + đơn vị cân + ngôn ngữ.
 export const PreferencesContext = createContext(null);
 
+// Mã locale cho định dạng ngày/giờ (Intl) theo ngôn ngữ FE
+const LOCALES = { en: 'en-US', vi: 'vi-VN', ja: 'ja-JP' };
+
 export const PreferencesProvider = ({ children }) => {
   const [theme, setThemeState] = useState(getStoredTheme());
   const [unit, setUnitState] = useState(() => localStorage.getItem('unit') || 'kg');
@@ -44,8 +47,10 @@ export const PreferencesProvider = ({ children }) => {
     return s;
   }, [lang]);
 
+  const locale = LOCALES[lang] || 'en-US';
+
   return (
-    <PreferencesContext.Provider value={{ theme, setTheme, unit, setUnit, lang, setLang, t }}>
+    <PreferencesContext.Provider value={{ theme, setTheme, unit, setUnit, lang, setLang, locale, t }}>
       {children}
     </PreferencesContext.Provider>
   );

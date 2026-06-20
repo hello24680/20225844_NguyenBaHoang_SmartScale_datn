@@ -19,8 +19,7 @@ const Head = ({ icon, tone, label }) => (
 
 // Card: Giới tính · Ngày sinh · Chiều cao (đều sửa được)
 export const MetricsCard = ({ userData, isEditing, setUserData }) => {
-  const { t, lang } = usePreferences();
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const { t, locale } = usePreferences();
   const genderLabel = userData.gender ? t(`prof.gender.${userData.gender}`) : t('prof.notSet');
 
   return (
