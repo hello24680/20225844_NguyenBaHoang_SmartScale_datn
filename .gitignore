@@ -4,6 +4,7 @@
 
 # ===== Environment Variables =====
 .env
+.env.*
 .env.local
 .env.development.local
 .env.test.local
@@ -96,6 +97,13 @@ prisma/migrations/**/*.sql
 
 # ===== Per-user local files =====
 .codegraph/
+.claude/
+.agents/
+.mcp.json
+skills-lock.json
+
+# ===== Astah (giữ file .asta nguồn, bỏ file khoá tạm) =====
+*.asta.lock
 
 # ===== Internal notes / drafts (không push) =====
 docs/review/
