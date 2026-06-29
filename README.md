@@ -11,13 +11,18 @@
 Hệ thống cân thông minh IoT là một giải pháp hoàn chỉnh kết hợp phần cứng ESP32, backend server và giao diện web để đo lường, theo dõi và quản lý dữ liệu trọng lượng theo thời gian thực. Hệ thống sử dụng giao thức MQTT để truyền dữ liệu giữa các thành phần, đảm bảo độ trễ thấp và khả năng mở rộng cao.
 
 ### Tính năng chính:
-- **Đo trọng lượng chính xác** với cảm biến Load Cell 200kg và module HX711 (ADC 24-bit)
-- **Hiển thị real-time** trên màn hình OLED SH1106 (128x64)
-- **Kết nối IoT** qua WiFi với cấu hình Captive Portal
-- **Truyền dữ liệu MQTT** theo thời gian thực đến server
-- **Dashboard web** với biểu đồ, lịch sử và quản lý thiết bị
-- **Database PostgreSQL** lưu trữ dữ liệu lâu dài với Prisma ORM
-- **RESTful API** cho tích hợp dễ dàng với các hệ thống khác
+- **Đo trọng lượng** với 4 cảm biến Load Cell (cầu Wheatstone) và module HX711 (ADC 24-bit)
+- **Tự phát hiện lượt cân và tự về mốc 0** (auto-zero), chốt số khi ổn định, không cần bấm nút
+- **Hiển thị tại chỗ** trên màn hình OLED SH1106 1.3" (128x64)
+- **Kết nối IoT** qua WiFi với cấu hình Captive Portal (chế độ AP khi chưa có mạng)
+- **Truyền dữ liệu MQTT** thời gian thực (kèm nhịp tim/heartbeat và nhật ký thiết bị)
+- **Đệm offline**: mất mạng vẫn cân được, lưu tối đa 100 lượt rồi tự gửi lại có chống trùng (seq)
+- **Nhận lượt cân bằng mã QR** (claim-first, vé giữ chỗ 30 giây) để gắn lượt cân vào đúng tài khoản
+- **Web app** có đăng nhập/đăng ký, quên mật khẩu qua OTP email; dashboard, lịch sử, hồ sơ
+- **Bảng dữ liệu công khai** `/board` cho màn hình lớn (TV), không cần đăng nhập
+- **Trang quản trị**: theo dõi thiết bị, cấu hình từ xa (calibration/WiFi), thống kê
+- **Đa ngôn ngữ** giao diện: Tiếng Việt / English / 日本語
+- **Database PostgreSQL** lưu trữ lâu dài với Prisma ORM; **RESTful API** cho tích hợp
 
 
 - Hình ảnh tổng quan:  
@@ -38,18 +43,20 @@ Hệ thống được chia thành 3 thành phần chính:
 - Kết nối: WiFi 2.4GHz + MQTT Client
 - Framework: Arduino + PlatformIO
 
-### 2. **Backend Server** (Node.js)
-- Framework: Express.js
+### 2. **Backend Server** (Node.js) — 2 tiến trình
+- **API server** (`src/server.js`): Express.js + RESTful endpoints (prefix `/api/v1`)
+- **MQTT worker** (`src/worker/index.js`): subscribe broker, ghi dữ liệu cân vào DB, gửi email
 - Database: PostgreSQL + Prisma ORM
-- MQTT Broker Client: mqtt.js
-- API: RESTful endpoints
+- Xác thực: JWT (jsonwebtoken) + băm mật khẩu (bcrypt); gửi email qua Nodemailer
+- Triển khai: PM2 (chạy cả 2 tiến trình 24/7) + nginx reverse proxy
 
 ### 3. **Frontend Web** (React)
-- Framework: React 19 + Vite
-- UI Library: TailwindCSS + DaisyUI
+- Framework: React 19 + Vite 7
+- UI Library: TailwindCSS 4 + DaisyUI 5
 - Charts: Recharts
-- State Management: React Context API
-- Real-time: MQTT WebSocket Client
+- Routing: React Router; State Management: React Context API
+- Đa ngôn ngữ: vi / en / ja
+- Cập nhật dữ liệu: gọi REST API của BE (polling định kỳ) — không subscribe MQTT phía trình duyệt
 
 - Sơ đồ kiến trúc tổng quan:
 <div align="center">
@@ -91,55 +98,72 @@ Hệ thống phần cứng được xây dựng xung quanh vi điều khiển ES
 ```
 Smart_scale_esp32/
 ├── src/
-│   ├── main.cpp              # State machine chính, luồng điều khiển
-│   ├── scale_sensor.cpp      # Đọc HX711, xử lý tín hiệu ADC
-│   ├── oled_display.cpp      # Điều khiển màn hình OLED (menu, hiển thị)
-│   ├── wifi_config.cpp       # WiFiSelfEnroll với Captive Portal
-│   ├── mqtt_client.cpp       # Kết nối và publish dữ liệu MQTT
-│   └── device_config.cpp     # Lưu/đọc cấu hình từ Preferences
+│   ├── main.cpp              # Máy trạng thái chính (IDLE/SETTLING/COMPLETE)
+│   ├── scale_sensor.cpp      # Đọc HX711, xử lý tín hiệu ADC, auto-zero
+│   ├── oled_display.cpp      # Điều khiển màn hình OLED (U8g2)
+│   ├── oled_screens.cpp      # Các màn hình hiển thị (cân, wifi, thông báo)
+│   ├── wifi_config.cpp       # Kết nối WiFi + Captive Portal (chế độ AP)
+│   ├── mqtt_client.cpp       # Kết nối và publish/subscribe MQTT
+│   ├── offline_buffer.cpp    # Đệm lượt cân khi mất mạng (LittleFS) + gửi lại
+│   ├── buttons.cpp           # Xử lý nút bấm (debounce, nhấn giữ)
+│   └── device_config.cpp     # Lưu/đọc cấu hình (NVS/Preferences)
 └── include/
-    └── constants.h           # Pin definitions, calibration factor
+    ├── constants.example.h   # Mẫu cấu hình (chân, calibration, WiFi, MQTT)
+    └── constants.h           # Bản thật (tự tạo từ file mẫu — chứa thông tin riêng)
 ```
 
 **Backend Server:**
 ```
 BE/
 ├── src/
-│   ├── server.js             # Entry point, khởi tạo Express + MQTT
+│   ├── server.js             # Tiến trình API: khởi tạo Express + routes
+│   ├── worker/
+│   │   ├── index.js          # Tiến trình MQTT worker (subscribe broker)
+│   │   ├── handlers.js       # Xử lý 5 loại bản tin từ ESP32
+│   │   └── notifier.js       # Gửi email khi có lượt cân (nếu user bật)
 │   ├── config/
-│   │   ├── database.js       # Cấu hình PostgreSQL
-│   │   ├── mqtt.js           # MQTT broker client setup
+│   │   ├── index.js          # Đọc biến môi trường (.env)
+│   │   ├── constants.js      # Hằng dùng chung + quy ước topic MQTT
 │   │   └── prisma.client.js  # Prisma ORM instance
-│   ├── controllers/          # Business logic handlers
-│   ├── services/             # Database operations
-│   ├── routes/               # RESTful API endpoints
-│   ├── libs/
-│   │   └── mqttHandler.js    # Subscribe/handle MQTT messages
-│   └── middlewares/
-│       └── errorHandler.js   # Centralized error handling
-└── prisma/
-    ├── schema.prisma         # Database schema (Device, WeightData, User)
-    └── migrations/           # Database migration history
+│   ├── controllers/          # auth, user, device, claim, admin, weightData, publicBoard
+│   ├── services/             # Truy vấn DB cho từng nhóm chức năng
+│   ├── routes/               # Khai báo RESTful endpoints (prefix /api/v1)
+│   ├── middlewares/
+│   │   ├── auth.middleware.js # Kiểm tra JWT + phân quyền admin
+│   │   └── errorHandler.js    # Bắt lỗi tập trung
+│   ├── lib/                  # mqttPublisher, mailer, password, rateLimiter...
+│   └── utils/                # maskEmail, generateSecret...
+├── prisma/
+│   ├── schema.prisma         # 6 bảng: users, user_info, devices,
+│   │                         #   claim_tickets, weight_records, device_logs
+│   ├── seed.js               # Tạo dữ liệu mẫu
+│   └── migrations/           # Lịch sử migration
+└── ecosystem.config.js       # Cấu hình PM2 (api + worker)
 ```
 
 **Frontend Application:**
 ```
 FE/
 ├── src/
-│   ├── App.jsx               # Root component, MQTT connection
+│   ├── App.jsx               # Layout gốc (Sidebar/drawer) + nạp dữ liệu
+│   ├── routes/index.jsx      # Khai báo route (public / protected / admin)
 │   ├── pages/
-│   │   ├── Dashboard.jsx     # Trang chính với chart + real-time weight
-│   │   ├── HistoryLog.jsx    # Lịch sử đo, filter, export
-│   │   ├── DeviceSettings.jsx# Cấu hình thiết bị (caliFactor, offset)
-│   │   └── UserProfile.jsx   # Quản lý tài khoản người dùng
-│   ├── components/           # Reusable UI components
-│   ├── services/
-│   │   ├── apiClient.js      # Axios instance
-│   │   └── weightService.js  # API calls cho weight data
+│   │   ├── Dashboard.jsx         # Trang chính: số cân mới nhất + biểu đồ
+│   │   ├── HistoryLog.jsx        # Lịch sử cân, lọc, phân trang
+│   │   ├── UserProfile.jsx       # Hồ sơ người dùng
+│   │   ├── Settings.jsx          # Tùy chọn (ngôn ngữ, đơn vị, giao diện)
+│   │   ├── BoardPage.jsx         # Bảng công khai cho TV (route /board)
+│   │   ├── ClaimPage.jsx         # Nhận lượt cân qua QR (/claim/:deviceId)
+│   │   ├── LoginPage / RegisterPage
+│   │   ├── ForgotPasswordPage / ResetPasswordPage  # Đặt lại mật khẩu qua OTP
+│   │   ├── AdminAnalytics.jsx    # Thống kê (admin)
+│   │   └── DeviceSettings.jsx    # Quản lý + cấu hình thiết bị (admin)
+│   ├── components/           # UI tái sử dụng (Sidebar, PrivateRoute, Icon...)
+│   ├── services/             # apiClient (fetch), weightService...
 │   ├── hooks/                # useAuth, usePreferences, useToast
-│   ├── contexts/             # React Context: Auth, Preferences, Toast
-│   └── i18n/                 # translations.js (en/vi)
-└── public/                   # Static assets
+│   ├── contexts/             # Auth, Preferences, Toast
+│   └── i18n/                 # Đa ngôn ngữ: vi / en / ja
+└── public/                   # Tài nguyên tĩnh
 ```
 
 ## SƠ ĐỒ SCHEMATIC
@@ -151,10 +175,10 @@ FE/
 #### 1. HX711 Load Cell Module
 | HX711 Pin | ESP32 Pin | Ghi chú |
 |-----------|-----------|---------|
-| VCC       | 5V        | Nguồn 5V (hoặc VIN) |
-| GND       | GND       | Ground chung |
-| DT (DOUT) | GPIO 16   | Data output (có thể thay đổi) |
-| SCK       | GPIO 4    | Serial clock (có thể thay đổi) |
+| VCC       | GPIO 4    | Chân cấp/bật nguồn HX711 (HIGH = bật, LOW = ngủ) |
+| GND       | GND       | Mass chung |
+| DT (DOUT) | GPIO 25   | Chân dữ liệu (data out) |
+| SCK       | GPIO 26   | Chân xung clock |
 
 **Load Cell (4 dây) ↔ HX711:**
 | Load Cell | HX711 |
@@ -212,21 +236,28 @@ FE/
 
 **Cấu hình trước khi build:**
 
-Chỉnh sửa [esp32/Smart_scale_esp32/include/constants.h](esp32/Smart_scale_esp32/include/constants.h):
+Tạo file `constants.h` từ mẫu rồi điền thông tin của bạn (WiFi, MQTT, calibration):
+
+```bash
+cd esp32/Smart_scale_esp32/include
+cp constants.example.h constants.h
+```
+
+Sau đó chỉnh sửa [esp32/Smart_scale_esp32/include/constants.h](esp32/Smart_scale_esp32/include/constants.h):
 
 ```cpp
-// ===== WIFI FALLBACK CONFIGURATION =====
-#define FALLBACK_WIFI_SSID "Your_WiFi_Name"
-#define FALLBACK_WIFI_PASSWORD "Your_WiFi_Password"
+// ===== WIFI (dự phòng khi chưa cấu hình qua Captive Portal) =====
+#define DEFAULT_WIFI_SSID       "Your_WiFi_Name"
+#define DEFAULT_WIFI_PASSWORD   "Your_WiFi_Password"
 
-// ===== MQTT BROKER CONFIGURATION =====
-#define MQTT_BROKER "broker.hivemq.com"  // Hoặc broker của bạn
-#define MQTT_PORT 1883
-#define MQTT_USER ""                      // Nếu broker yêu cầu auth
-#define MQTT_PASSWORD ""
+// ===== MQTT BROKER =====
+#define MQTT_BROKER             "broker.hivemq.com"  // Hoặc broker của bạn
+#define MQTT_PORT               1883
+#define MQTT_USERNAME           ""                   // Nếu broker yêu cầu auth
+#define MQTT_PASSWORD           ""
 
 // ===== SCALE CALIBRATION =====
-#define CALIBRATION_FACTOR  -20498.12f    // Điều chỉnh sau khi cân mẫu chuẩn
+#define CALIBRATION_FACTOR      20498.12f            // Điều chỉnh sau khi cân mẫu chuẩn
 ```
 
 **Build và Upload:**
@@ -270,10 +301,13 @@ npm install
 # Tạo file .env từ mẫu
 cp .env.example .env
 
-# Chỉnh sửa .env với thông tin của bạn
+# Chỉnh sửa .env với thông tin của bạn, các biến chính:
 # DATABASE_URL="postgresql://user:password@localhost:5432/smart_scale"
-# MQTT_BROKER_URL="mqtt://broker.hivemq.com:1883"
+# MQTT_BROKER=broker.hivemq.com   MQTT_PORT=1883   MQTT_USERNAME=...   MQTT_PASSWORD=...
 # PORT=6767
+# MAIL_USER / MAIL_PASS / MAIL_FROM      (Gmail App Password — gửi OTP đặt lại mật khẩu)
+# PASSWORD_PEPPER=<chuỗi hex ngẫu nhiên>  (node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+# PUBLIC_BOARD_DEVICE_ID=<deviceId hiển thị trên trang /board>
 ```
 
 **Khởi tạo database:**
@@ -289,14 +323,16 @@ npm run seed
 **Chạy server:**
 
 ```bash
-# Development mode với auto-reload
-npm run dev
+# Development — chạy 2 tiến trình ở 2 cửa sổ terminal:
+npm run dev          # API server (auto-reload)
+npm run dev:worker   # MQTT worker (auto-reload)
 
-# Production mode
-npm start
+# Production — dùng PM2 chạy cả 2 tiến trình:
+npm start                          # chỉ API server, hoặc:
+pm2 start ecosystem.config.js      # cả API + worker (khuyến nghị)
 ```
 
-Server sẽ chạy tại: `http://localhost:6767`
+Server API sẽ chạy tại: `http://localhost:6767`
 
 Test API:
 ```bash
@@ -329,8 +365,8 @@ npm install
 cp .env.example .env
 
 # Chỉnh sửa .env
-# VITE_API_URL=http://localhost:6767
-# VITE_MQTT_BROKER_URL=ws://broker.hivemq.com:8000/mqtt
+# VITE_API_URL=http://localhost:6767   (địa chỉ BE)
+# (FE lấy dữ liệu qua REST nên không bắt buộc cấu hình MQTT phía trình duyệt)
 ```
 
 **Chạy development server:**
@@ -374,15 +410,16 @@ npm run preview  # Preview production build
 
 #### 2.2. Quy trình cân đo
 
-**Từ ESP32 (Standalone):**
+**Tự động (không cần bấm nút):**
 
-1. Màn hình OLED hiển thị: "Press W to start"
-2. Mở Serial Monitor, nhập `w` hoặc `Enter`
-3. Hệ thống đếm ngược 5s để bạn dọn cân
-4. Tự động Tare (đặt điểm 0)
-5. Đặt vật lên cân
-6. Màn hình hiển thị trọng lượng real-time
-7. Dữ liệu tự động gửi lên MQTT broker
+1. Khi cân trống, thiết bị tự giữ mốc 0 (auto-zero)
+2. Đặt vật / bước lên cân → thiết bị tự phát hiện và bắt đầu đo
+3. Chờ số ổn định, thiết bị tự chốt kết quả
+4. OLED hiển thị khối lượng; kết quả tự gửi lên server qua MQTT
+5. Lấy vật ra → thiết bị tự về mốc 0, sẵn sàng lượt sau
+
+> Để gắn lượt cân vào tài khoản: quét mã QR trên thiết bị (hoặc trang quản trị) để
+> nhận "vé" trước khi cân (cơ chế claim-first, vé giữ chỗ 30 giây).
 
 #### 2.3. Xem lịch sử và thống kê
 
@@ -418,11 +455,11 @@ npm run preview  # Preview production build
 </div>  
 <p align="center"><em>Hình 10: User profile</em></p>
 
-- **Tab Device Settings**:
-  - Xem thông tin thiết bị (Device ID, status, last seen,...)
-  - Điều chỉnh calibration factor từ xa
-  - Update offset
-  - Điều chỉnh wifi kết nối
+- **Trang Quản trị thiết bị** (chỉ tài khoản admin):
+  - Xem thông tin thiết bị (Device ID, status, last seen, RSSI,...)
+  - Điều chỉnh calibration factor / offset từ xa
+  - Đổi WiFi kết nối cho thiết bị (có theo dõi xác nhận / rollback)
+  - Tạo mã QR claim cho thiết bị
 
 <div align="center">
 <img src="docs\Setting.png" width="700"/>
@@ -453,10 +490,10 @@ Hệ thống Smart Scale IoT hoạt động theo mô hình phân tán với 3 t�
 - Xử lý business logic (tính toán, validation)
 
 **Tầng 3: Presentation Layer (Web Frontend)**
-- MQTT WebSocket Client nhận real-time data
+- Lấy dữ liệu qua REST API của BE (polling định kỳ)
 - Hiển thị UI/UX dashboard
 - Biểu đồ, lịch sử, thống kê
-- Gửi lệnh điều khiển thiết bị
+- Gửi lệnh cấu hình thiết bị (qua BE → MQTT)
 
 
 ### 2. Nguyên lý đo trọng lượng
@@ -490,99 +527,56 @@ Hệ thống Smart Scale IoT hoạt động theo mô hình phân tán với 3 t�
 - **Retained messages**: Client mới kết nối nhận được message cuối cùng
 - **Last Will Testament**: Phát hiện thiết bị offline
 
-#### 3.2. Topics Structure
+#### 3.2. Cấu trúc Topic
 
-**Kiến trúc Dual-Topic:**
-Hệ thống sử dụng 2 nhóm topics riêng biệt cho Frontend (real-time) và Backend (database):
+Quy ước đặt tên: `scale_v1/{deviceId}/{data|cmd}` — mỗi thiết bị một nhánh riêng.
 
 ```
-scale/
-├── fe/                         # Frontend Topics (real-time)
-│   ├── command                 # [ESP32 Sub] Lệnh từ FE: weigh, update_config, update_wifi
-│   ├── data                    # [ESP32 Pub → FE Sub] Real-time weight data
-│   └── response                # [ESP32 Pub → FE Sub] Response config/wifi updates
-│
-└── {deviceId}/                 # Backend Topics (database) - per device
-    ├── data                    # [ESP32 Pub → BE Sub] Weight data cho database
-    └── config                  # [ESP32 Pub → BE Sub] Config updates cho database
+scale_v1/
+└── {deviceId}/
+    ├── data     # [ESP32 Pub → BE Sub]  thiết bị gửi lên server
+    └── cmd      # [BE Pub → ESP32 Sub]  server gửi lệnh xuống thiết bị
 ```
 
-**Chi tiết Topics:**
+**Chiều thiết bị → server** (`scale_v1/{deviceId}/data`) — gồm 5 loại bản tin, phân biệt bằng trường `type`:
 
-| Topic | Direction | Payload | Mô tả |
-|-------|-----------|---------|-------|
-| `scale/fe/command` | FE → ESP32 | `{"action":"weigh"}` | Lệnh bắt đầu cân |
-| | | `{"action":"update_config", "name":"...", "caliFactor":..., "offset":...}` | Cập nhật cấu hình |
-| | | `{"action":"update_wifi", "ssid":"...", "password":"..."}` | Cập nhật WiFi |
-| `scale/fe/data` | ESP32 → FE | `{"deviceId":"...", "weight":2.5, "status":"stable", "timestamp":...}` | Weight real-time |
-| `scale/fe/response` | ESP32 → FE | `{"success":true, "message":"...", "action":"config"}` | Response config |
-| | | `{"success":true, "message":"...", "action":"wifi", "ssid":"..."}` | Response WiFi |
-| `scale/{deviceId}/data` | ESP32 → BE | `{"deviceId":"...", "name":"...", "weight":2.5, "weightStatus":"stable", ...}` | Weight + device info |
-| `scale/{deviceId}/config` | ESP32 → BE | `{"deviceId":"...", "name":"...", "caliFactor":..., "offset":...}` | Config updates |
+| `type` | Mô tả | Payload (rút gọn) |
+|--------|-------|-------------------|
+| `weight`     | Kết quả một lượt cân | `{"type":"weight","deviceId":"...","weight":2.5,"weightStatus":"stable","seq":12}` |
+| `config_ack` | Xác nhận đã áp dụng cấu hình | `{"type":"config_ack","deviceId":"...","success":true}` |
+| `wifi_ack`   | Xác nhận đổi WiFi (có rollback) | `{"type":"wifi_ack","deviceId":"...","success":true,"ssid":"..."}` |
+| `device_log` | Nhật ký thiết bị | `{"type":"device_log","deviceId":"...","level":"info","message":"..."}` |
+| `heartbeat`  | Nhịp tim định kỳ (còn sống) | `{"type":"heartbeat","deviceId":"...","rssi":-60,"uptime":1234}` |
 
-**Backend Subscribe Pattern:**
-- `scale/+/data` - Wildcard để nhận từ tất cả devices
-- `scale/+/config` - Wildcard để nhận config từ tất cả devices
+**Chiều server → thiết bị** (`scale_v1/{deviceId}/cmd`) — lệnh từ trang quản trị:
+
+| Lệnh | Payload (rút gọn) |
+|------|-------------------|
+| Cập nhật cấu hình | `{"action":"update_config","name":"...","caliFactor":...,"offset":...}` |
+| Đổi WiFi | `{"action":"update_wifi","ssid":"...","password":"..."}` |
+
+**Worker subscribe:** `scale_v1/+/data` (wildcard nhận từ mọi thiết bị).
 
 ### 4. Database Schema
 
-**Prisma Schema (PostgreSQL):**
+**Cơ sở dữ liệu gồm 6 bảng** (Prisma + PostgreSQL):
 
-```prisma
-// Bảng thiết bị (ESP32)
-model Device {
-  id         Int      @id @default(autoincrement())
-  deviceId   String   @unique @map("device_id") @db.VarChar(100)
-  name       String   @db.VarChar(100)
-  status     String   @default("offline") @db.VarChar(20)
-  caliFactor Float    @default(-20498.12) @map("cali_factor")
-  offset     BigInt   @default(0)
-  lastSeen   DateTime @default(now()) @map("last_seen") @db.Timestamp(6)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  
-  weights    WeightData[]                // Quan hệ 1-nhiều
-  
-  @@map("devices")
-}
+| Bảng (model) | Vai trò | Trường tiêu biểu |
+|--------------|---------|------------------|
+| `users` (User) | Tài khoản + xác thực | email, passwordHash, name, role (user/admin), notifyByEmail, resetCode |
+| `user_info` (UserInfo) | Hồ sơ mở rộng (1–1 với User) | avatarUrl, phone, location, gender, birthDate, heightCm |
+| `devices` (Device) | Thiết bị cân | deviceId, name, status, caliFactor, offset, rssi, uptimeSec, claimSecret |
+| `claim_tickets` (ClaimTicket) | Vé giữ chỗ claim-first (TTL 30s) | userId, deviceId, expiresAt |
+| `weight_records` (WeightRecord) | Lượt cân đã lưu | weight, status, timestamp, deviceId, userId, seq |
+| `device_logs` (DeviceLog) | Nhật ký thiết bị | deviceId, level, message, timestamp |
 
-// Bảng dữ liệu cân
-model WeightData {
-  id        Int      @id @default(autoincrement())
-  weight    Decimal  @db.Decimal(10, 3)
-  status    String   @db.VarChar(20)
-  timestamp DateTime @default(now()) @db.Timestamp(6)
-  deviceId  String   @map("device_id") @db.VarChar(100)
-  
-  device    Device   @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
-  
-  @@index([deviceId])
-  @@index([timestamp(sort: Desc)])
-  @@map("weight_data")
-}
+**Quan hệ chính:**
+- **User 1–1 UserInfo**, **User 1–1 ClaimTicket**, **User 1–N WeightRecord**
+- **Device 1–N WeightRecord**, **Device 1–N DeviceLog**, **Device 1–N ClaimTicket**
+- **Chống trùng khi gửi lại offline:** ràng buộc duy nhất `(deviceId, seq)` trên `weight_records`
+- **Cascade Delete:** xóa Device/User → xóa các bản ghi liên quan (WeightRecord chuyển `userId` về null)
 
-// Bảng người dùng
-model User {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(100)
-  email       String   @unique @db.VarChar(100)
-  phone       String?  @db.VarChar(50)
-  location    String?  @db.VarChar(100)
-  bio         String?  @db.Text
-  password    String   @db.VarChar(255)
-  avatarUrl   String?  @map("avatar_url") @db.Text
-  coverUrl    String?  @map("cover_url") @db.Text
-  joinDate    String   @default("August 2023") @map("join_date") @db.VarChar(50)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
-  
-  @@map("users")
-}
-```
-
-**Quan hệ:**
-- **Device ↔ WeightData**: 1-N (1 device có nhiều weight records)
-- **Cascade Delete**: Xóa Device → xóa tất cả WeightData liên quan
-- **User**: Độc lập, quản lý thông tin người dùng hệ thống
+> Chi tiết đầy đủ xem `smart-scale-iot/BE/prisma/schema.prisma`.
 
 - ERD (Entity Relationship Diagram)
 <div align="center">
@@ -593,12 +587,12 @@ model User {
 
 ### 5. Luồng dữ liệu End-to-End
 
-**Latency:**
+**Độ trễ tham khảo:**
 - ESP32 → MQTT Broker: ~20-50ms (WiFi)
-- MQTT Broker → Backend: ~10-30ms (local network)
-- Backend → Frontend: ~10-20ms (WebSocket)
+- MQTT Broker → Worker → ghi DB: ~10-30ms
+- Web hiển thị: theo nhịp polling REST của trình duyệt
 
-**Scenario: Người dùng muốn cân một vật và gửi lệnh từ Frontend****
+**Kịch bản: người dùng cân một vật và xem kết quả trên web**
 <div align="center">
 <img src="docs\scale_sq_diagram.png" width="700"/>
 </div>  
@@ -615,24 +609,20 @@ model User {
 
 **Khả năng mở rộng**: 
 - API RESTful cho tích hợp bên thứ 3
-- WebSocket/MQTT cho real-time
+- MQTT cho luồng dữ liệu thiết bị; web cập nhật qua REST (BE relay)
 
 
 ### 2. Hướng phát triển tương lai
 
-1. **Bảo mật**:
-   - Implement JWT authentication
-   - SSL/TLS cho MQTT (port 8883)
-   - Role-based access control
+1. **Bảo mật & độ tin cậy**:
+   - Bật TLS cho MQTT (cổng 8883) và HTTPS toàn hệ thống
+   - Sao lưu cơ sở dữ liệu định kỳ
 
 2. **Tính năng**:
-   - Mobile app (React Native / Flutter)
-   - Push notification (Firebase)
-   - Email/SMS alert khi vượt ngưỡng
-   - Machine Learning để phát hiện anomaly
+   - Ứng dụng di động (React Native / Flutter)
+   - Cảnh báo khi vượt ngưỡng (email / đẩy thông báo)
+   - Gợi ý sức khỏe từ dữ liệu cân (BMI, xu hướng cân nặng)
 
 3. **Triển khai**:
-   - Docker containerization
-   - Kubernetes orchestration
-   - CI/CD pipeline (GitHub Actions)
-   - Cloud deployment (AWS/Azure/GCP)
+   - Đóng gói Docker, CI/CD (GitHub Actions)
+   - Mở rộng nhiều thiết bị / nhiều điểm cân
