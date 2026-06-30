@@ -3,7 +3,6 @@ import { usePreferences } from '../../hooks/usePreferences';
 
 const RADIAN = Math.PI / 180;
 
-// Nhãn % vẽ giữa vành donut (chữ trắng nổi trên lát cam/xanh). Ẩn lát <5% cho đỡ rối.
 const renderPercentLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
   if (percent < 0.05) return null;
   const r = innerRadius + (outerRadius - innerRadius) / 2;

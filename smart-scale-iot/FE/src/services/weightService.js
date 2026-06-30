@@ -1,6 +1,6 @@
 import { apiClient } from './apiClient';
 
-// Chuẩn hoá 1 bản ghi từ BE → shape FE dùng (weight số, timestamp ms)
+// Chuẩn hoá 1 bản ghi từ BE → shape FE (weight số, timestamp ms)
 const mapRecord = (item) => ({
   id: item.id,
   weight: parseFloat(item.weight),
@@ -8,7 +8,7 @@ const mapRecord = (item) => ({
   timestamp: new Date(item.timestamp).getTime(),
 });
 
-// Dashboard/App: 50 lượt gần nhất (BE giờ trả { rows, total } → đọc .rows)
+// Dashboard/App: 50 lượt gần nhất
 const getHistory = async () => {
   const res = await apiClient.get('/api/v1/weights');
   return res.rows.map(mapRecord);
@@ -24,7 +24,7 @@ const getHistoryPage = async ({ page = 1, limit = 10, status, rangeDays, q } = {
   return { rows: res.rows.map(mapRecord), total: res.total };
 };
 
-// Lấy mọi bản ghi trong cửa sổ [from, to) (epoch ms) — cho biểu đồ Dashboard theo kỳ (tuần/tháng).
+// Lấy mọi bản ghi trong cửa sổ [from, to) cho biểu đồ Dashboard theo kỳ (tuần/tháng).
 const getRange = async ({ from, to } = {}) => {
   const params = new URLSearchParams({ limit: '5000' });
   if (from) params.set('from', String(from));
@@ -33,7 +33,7 @@ const getRange = async ({ from, to } = {}) => {
   return res.rows.map(mapRecord);
 };
 
-// Thống kê toàn tập của chủ sở hữu (admin = toàn DB) → { total, max, min, newest }
+// Thống kê toàn tập của chủ sở hữu
 const getWeightStats = async () => apiClient.get('/api/v1/weights/stats');
 
 // DELETE 1 record

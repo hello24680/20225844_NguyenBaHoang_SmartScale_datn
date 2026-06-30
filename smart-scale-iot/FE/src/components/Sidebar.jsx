@@ -20,7 +20,7 @@ export const Sidebar = () => {
     { path: '/profile', icon: 'account_circle', labelKey: 'nav.profile' },
     { path: '/admin/analytics', icon: 'monitoring', labelKey: 'nav.analytics', adminOnly: true },
     { path: '/admin/devices', icon: 'memory', labelKey: 'nav.devices', adminOnly: true },
-    // Settings để CUỐI (convention app phổ biến) — với user thường vẫn là mục cuối sau Profile
+    
     { path: '/settings', icon: 'settings', labelKey: 'nav.settings' },
   ];
   const visibleItems = navItems.filter((item) => !item.adminOnly || isAdmin);

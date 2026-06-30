@@ -32,7 +32,6 @@ export const LoginPage = () => {
     }
   };
 
-  // Toggle sang "màn hình TV": thử bật fullscreen (browser cho phép vì do người bấm) rồi sang /board
   const goTvBoard = async () => {
     try { await document.documentElement.requestFullscreen?.(); } catch { /* trình duyệt từ chối — vẫn điều hướng */ }
     navigate('/board');

@@ -4,10 +4,10 @@ import { convertWeightUnit, formatWeight, filterRealWeighIns } from '../../utils
 
 const PRIMARY_TONE = 'text-primary bg-primary/10';
 
-// Dải thống kê ngang — tính trên dữ liệu KỲ đang chọn (data = bản ghi trong kỳ, server-side).
+// Dải thống kê ngang — tính trên dữ liệu KỲ đang chọn
 export const WeightStatsStrip = ({ data, unit, periodLabel }) => {
   const { t } = usePreferences();
-  // Bỏ lượt cân không phải số đo người thật (cùng quy tắc với đồ thị) → chỉ số khớp.
+  // Bỏ lượt cân không phải số đo người thật
   const valid = filterRealWeighIns(data);
 
   let stat = null;

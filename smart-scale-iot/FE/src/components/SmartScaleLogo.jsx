@@ -1,5 +1,3 @@
-// Brand mark SVG inline (no deps), tô bằng currentColor → bọc class màu (vd text-primary) để đổi màu.
-
 export function SmartScaleMark({ size = 28, className = '', title = 'Smart Scale', ...rest }) {
   return (
     <svg

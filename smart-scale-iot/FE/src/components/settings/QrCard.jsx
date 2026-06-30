@@ -13,7 +13,6 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
 
   if (!deviceId) return null;
 
-  // Gốc app gồm cả base path (deploy dưới /scale) — origin trần sẽ trỏ nhầm ra ngoài app
   const appRoot = `${window.location.origin}${import.meta.env.BASE_URL}`;
   const url = claimSecret
     ? `${appRoot}claim/${deviceId}?k=${claimSecret}`
@@ -63,7 +62,7 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
     <div className="bg-white dark:bg-[#111618] rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-5 sm:p-6 max-w-sm">
       <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('qr.title')}</h3>
 
-      {/* QR (nền trắng để quét tốt) */}
+      {/* QR */}
       <div className="bg-white rounded-xl border border-gray-200 p-4 flex justify-center">
         <QRCode id={qrDomId} value={url} size={220} />
       </div>
@@ -101,7 +100,7 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
 
       <hr className="my-4 border-gray-200 dark:border-gray-800" />
 
-      {/* Đổi mã (ít dùng → kiểu outline cảnh báo nhẹ) */}
+      {/* Đổi mã */}
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('qr.rotateDesc')}</p>
       <button
         onClick={handleRotate}

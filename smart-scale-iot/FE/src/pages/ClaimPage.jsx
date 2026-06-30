@@ -8,8 +8,6 @@ import { SmartScaleMark } from '../components/SmartScaleLogo';
 import { convertWeightUnit, formatWeight } from '../utils/weightHandlers';
 import CountdownTimer from '../components/common/CountdownTimer';
 
-// ClaimPage — public /claim/:deviceId; phase: checking|busy|ready|reserved|claimed|expired|error
-
 const AVAILABILITY_POLL_MS = 1000;
 const STATUS_POLL_MS = 2000;
 
@@ -30,7 +28,7 @@ export const ClaimPage = () => {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
-  // Poll /availability mỗi 1s khi phase ∈ {checking, busy}
+  // Poll /availability mỗi 1s khi phase
   useEffect(() => {
     if (!['checking', 'busy'].includes(phase)) return;
 
@@ -61,7 +59,7 @@ export const ClaimPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, deviceId, k]);
 
-  // Poll /status mỗi 2s khi phase = reserved
+  // Poll /status mỗi 2s khi phase
   useEffect(() => {
     if (phase !== 'reserved' || !ticket) return;
     let cancelled = false;

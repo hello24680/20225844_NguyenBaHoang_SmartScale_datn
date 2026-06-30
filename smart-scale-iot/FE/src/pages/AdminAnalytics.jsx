@@ -9,7 +9,7 @@ import { WeightDistributionChart } from '../components/admin/WeightDistributionC
 import { DeviceHealthCard } from '../components/admin/DeviceHealthCard';
 import { RecentActivityTable } from '../components/admin/RecentActivityTable';
 
-const ACT_PAGE_SIZE = 10;   // số dòng/trang Recent Activity (đồng bộ History Log)
+const ACT_PAGE_SIZE = 10;   // số dòng/trang Recent Activity
 
 export const AdminAnalytics = () => {
   const toast = useToast();
@@ -20,8 +20,8 @@ export const AdminAnalytics = () => {
   const [dist, setDist] = useState([]);
   const [devices, setDevices] = useState([]);
   const [selDevice, setSelDevice] = useState('');
-  const [activity, setActivity] = useState([]);   // rows của trang hiện tại (server đã cắt)
-  const [actTotal, setActTotal] = useState(0);     // tổng device_logs thật (theo filter) → cho phân trang
+  const [activity, setActivity] = useState([]);   // rows của trang hiện tại
+  const [actTotal, setActTotal] = useState(0);     // tổng device_logs thật (theo filter)
   const [actPage, setActPage] = useState(1);
   const [actFilter, setActFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -53,10 +53,10 @@ export const AdminAnalytics = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
-  // Đổi filter device → về trang 1 (refetch xảy ra ở effect dưới)
+  // Đổi filter device → về trang 1
   const onActFilter = (v) => { setActFilter(v); setActPage(1); };
 
-  // Activity phân trang server-side: refetch khi đổi device hoặc đổi trang
+  // Activity phân trang server-side
   useEffect(() => {
     if (loading) return;
     adminService.getActivity({ ...(actFilter && { deviceId: actFilter }), limit: ACT_PAGE_SIZE, offset: (actPage - 1) * ACT_PAGE_SIZE })

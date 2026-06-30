@@ -29,14 +29,11 @@ export const HistoryLog = ({ unit = 'kg', onDataChange }) => {
     const [currentPage, setCurrentPage] = useState(1);
     const [refreshKey, setRefreshKey] = useState(0);           // bump → nạp lại trang + stats (sau khi xoá)
 
-    // Debounce ô tìm 350ms + về trang 1 (setState async trong setTimeout → không vướng rule React 19)
     useEffect(() => {
         const id = setTimeout(() => { setDebouncedSearch(searchInput); setCurrentPage(1); }, 350);
         return () => clearTimeout(id);
     }, [searchInput]);
 
-    // Nạp 1 trang theo filter. (Không setState đồng bộ trong effect — spinner chỉ hiện lần đầu
-    // qua state loading khởi tạo=true; các lần đổi trang/filter giữ dữ liệu cũ tới khi có dữ liệu mới → đỡ nhấp nháy.)
     useEffect(() => {
         let alive = true;
         weightService.getHistoryPage({ page: currentPage, limit: ITEMS_PER_PAGE, status: statusFilter, rangeDays, q: debouncedSearch })
@@ -44,7 +41,7 @@ export const HistoryLog = ({ unit = 'kg', onDataChange }) => {
                 if (!alive) return;
                 setTotal(tt);
                 const maxPage = Math.max(1, Math.ceil(tt / ITEMS_PER_PAGE));
-                if (currentPage > maxPage) { setCurrentPage(maxPage); return; }   // xoá hết trang cuối → lùi trang, effect chạy lại
+                if (currentPage > maxPage) { setCurrentPage(maxPage); return; }
                 setRows(r);
             })
             .catch(() => { if (alive) { setRows([]); setTotal(0); } })
@@ -52,27 +49,27 @@ export const HistoryLog = ({ unit = 'kg', onDataChange }) => {
         return () => { alive = false; };
     }, [currentPage, statusFilter, rangeDays, debouncedSearch, refreshKey]);
 
-    // Nạp thống kê (toàn tập; nạp lại khi xoá qua refreshKey)
+    // Nạp thống kê
     useEffect(() => {
         weightService.getWeightStats()
             .then((s) => setStats({ newestWeight: s.newest, maxWeight: s.max, minWeight: s.min, totalRecords: s.total }))
             .catch(() => {});
     }, [refreshKey]);
 
-    // Đổi filter → luôn về trang 1 (tránh kẹt ở trang rỗng)
+    // Đổi filter → luôn về trang 1
     const onStatus = (v) => { setStatusFilter(v); setCurrentPage(1); };
     const onRange = (v) => { setRangeDays(v); setCurrentPage(1); };
     const onReset = () => { setSearchInput(''); setStatusFilter('all'); setRangeDays(0); setCurrentPage(1); };
     const hasActiveFilters = searchInput.trim() !== '' || statusFilter !== 'all' || rangeDays !== 0;
 
-    // Chỉ admin xoá (dọn rác). User xem read-only.
+    // Chỉ admin được xoá
     const handleDelete = async (id) => {
         if (!window.confirm(t('hist.confirmDelete'))) return;
         try {
             await weightService.deleteWeight(id);
             alert(t('hist.deleteSuccess'));
-            setRefreshKey((k) => k + 1);       // refetch trang + stats
-            if (onDataChange) onDataChange();   // đồng bộ Dashboard (history chung)
+            setRefreshKey((k) => k + 1);       
+            if (onDataChange) onDataChange();  
         } catch (error) {
             console.error('Error deleting record:', error);
             alert(t('hist.deleteFailed'));

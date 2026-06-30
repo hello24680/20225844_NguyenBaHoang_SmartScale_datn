@@ -18,5 +18,5 @@ export const applyTheme = (theme) => {
   return resolved;
 };
 
-// Gọi sớm trong main.jsx (trước render) để tránh nhấp nháy (FOUC).
+// Gọi sớm trong main.jsx (trước render) để tránh nhấp nháy.
 export const bootstrapTheme = () => applyTheme(getStoredTheme());

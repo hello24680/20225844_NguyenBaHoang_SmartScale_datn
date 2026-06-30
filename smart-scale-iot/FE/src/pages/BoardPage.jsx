@@ -6,23 +6,23 @@ import { SmartScaleMark } from '../components/SmartScaleLogo';
 import { Icon } from '../components/Icon';
 import { usePreferences } from '../hooks/usePreferences';
 
-const IDLE_HIDE_MS = 2500; // chuột đứng yên 2.5s → ẩn nút Exit
+const IDLE_HIDE_MS = 2500;
 
-// Trang TV công khai: khoá 1 màn hình (h-dvh, không cuộn); thoát = về /login + tắt fullscreen.
+// Trang TV công khai
 export const BoardPage = () => {
   const { t } = usePreferences();
   const navigate = useNavigate();
   const [showExit, setShowExit] = useState(true);
   const idleTimer = useRef(null);
 
-  // Ẩn nút Exit khi chuột đứng yên, hiện lại khi chuột di chuyển (kiểu kiosk).
+  // Ẩn nút Exit khi chuột đứng yên
   useEffect(() => {
     const arm = () => {
       if (idleTimer.current) clearTimeout(idleTimer.current);
       idleTimer.current = setTimeout(() => setShowExit(false), IDLE_HIDE_MS);
     };
     const reveal = () => {
-      setShowExit((v) => (v ? v : true)); // chỉ re-render khi đang ẩn → hiện
+      setShowExit((v) => (v ? v : true));
       arm();
     };
     window.addEventListener('mousemove', reveal);
@@ -36,7 +36,7 @@ export const BoardPage = () => {
   }, []);
 
   const exitTv = async () => {
-    try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch { /* trình duyệt từ chối */ }
+    try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch { /* ignore */ }
     navigate('/login');
   };
 

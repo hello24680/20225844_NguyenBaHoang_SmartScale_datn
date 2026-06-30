@@ -1,6 +1,6 @@
 import { apiClient } from './apiClient';
 
-// Public (không cần token) — luồng quên mật khẩu + OTP đăng ký.
+// Public (không cần token) — quên mật khẩu + OTP đăng ký.
 const PREFIX = '/api/v1/auth';
 
 export const authService = {

@@ -18,7 +18,7 @@ const updateNotify = async (notifyByEmail) => {
   return await apiClient.put('/api/v1/users/profile', { notifyByEmail });
 };
 
-// Xoá tài khoản — xác nhận bằng gõ câu (kiểm ở FE) → DELETE không body
+// Xoá tài khoản — xác nhận bằng gõ câu
 const deleteAccount = async () => {
   return await apiClient.delete('/api/v1/users/me');
 };

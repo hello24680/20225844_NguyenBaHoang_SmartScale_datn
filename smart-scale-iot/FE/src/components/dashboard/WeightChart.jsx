@@ -11,11 +11,9 @@ const pad = (n) => String(n).padStart(2, '0');
 const fmtDate = (ts) => { const d = new Date(ts); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
 
 // Biểu đồ cân nặng theo kỳ (tuần/tháng). data = bản ghi trong kỳ (server-side).
-// Gộp TRUNG BÌNH theo ngày → 1 điểm/ngày (1 ngày cân nhiều lần → 1 điểm); muốn chi tiết xem History Log.
 export const WeightChart = ({ data, unit, mode, onModeChange, periodLabel, loading }) => {
   const { t } = usePreferences();
 
-  // Bỏ lượt không phải số đo người thật (0kg/partial) rồi gộp trung bình theo ngày.
   const valid = filterRealWeighIns(data);
   const byDay = {};
   valid.forEach((d) => {
@@ -30,7 +28,6 @@ export const WeightChart = ({ data, unit, mode, onModeChange, periodLabel, loadi
     })
     .sort((a, b) => a.ts - b.ts);
 
-  // Trục Y: từ 0, vạch mỗi 20, trần làm tròn lên bội số 20.
   const maxVal = points.reduce((m, p) => Math.max(m, p.value), 0);
   const yMax = Math.max(20, Math.ceil((maxVal + 1) / 20) * 20);
   const yTicks = [];

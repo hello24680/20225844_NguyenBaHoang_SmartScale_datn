@@ -9,18 +9,15 @@ const fmtDate = (ts) =>
 
 const CARD = "w-full overflow-hidden rounded-xl border border-slate-200/70 bg-white/60 shadow-[0_20px_55px_-25px_rgba(15,23,42,0.45)] backdrop-blur-md dark:border-white/15 dark:bg-[#0a2540]/55 dark:shadow-2xl";
 
-// Khối cân trực tiếp công khai = 2 card: "Cân mới nhất" (số to mặt cân) TRÊN + bảng lịch sử DƯỚI.
-// Một lần poll qua useLiveBoard (chỉ khối này re-render); variant: 'login' (7 dòng) | 'tv' (10 dòng).
+// Khối cân trực tiếp công khai
 export function LiveBoard({ variant = 'login' }) {
   const { t } = usePreferences();
   const isTv = variant === 'tv';
   const { rows, status } = useLiveBoard();
   const latest = rows[0];
   const shown = rows.slice(0, isTv ? 10 : 7);
-  // Cột cố định (KHÔNG auto) để header + body thẳng hàng tuyệt đối: STT | thời gian (1fr) | cân
   const grid = isTv ? 'grid-cols-[4rem_1fr_8rem]' : 'grid-cols-[3rem_1fr_5rem]';
 
-  // Chỉ báo "live" dùng chung cho cả 2 card
   const liveDot = (
     <span className={`ml-auto inline-flex items-center gap-2 font-mono tracking-widest text-emerald-600 dark:text-emerald-300 ${isTv ? 'text-sm' : 'text-[10.5px]'}`}>
       <span className={`rounded-full ${isTv ? 'h-2.5 w-2.5' : 'h-2 w-2'} ${
@@ -32,7 +29,6 @@ export function LiveBoard({ variant = 'login' }) {
 
   return (
     <div className={`flex flex-col ${isTv ? 'gap-5' : 'gap-4'}`}>
-      {/* CARD 1 — "Cân mới nhất": số to mô phỏng mặt cân, liếc là biết */}
       <div className={CARD}>
         <div className={`px-5 ${isTv ? 'py-6' : 'py-5'}`}>
           <div className="flex items-center gap-2">
@@ -53,7 +49,6 @@ export function LiveBoard({ variant = 'login' }) {
         </div>
       </div>
 
-      {/* CARD 2 — bảng lịch sử các lượt cân */}
       <div className={CARD}>
         {/* Header */}
         <div className="flex items-center gap-2 border-b border-slate-200/70 px-5 py-3 dark:border-white/10">

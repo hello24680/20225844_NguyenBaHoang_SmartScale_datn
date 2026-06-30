@@ -11,7 +11,7 @@ instance.interceptors.request.use((config) => {
   return config;
 });
 
-// 401 → xoá token cục bộ; PrivateRoute sẽ redirect /login khi user state bị clear
+// 401 → xoá token cục bộ; PrivateRoute redirect /login khi user state bị clear
 instance.interceptors.response.use(
   (res) => res,
   (err) => {

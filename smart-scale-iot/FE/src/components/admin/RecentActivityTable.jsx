@@ -3,8 +3,6 @@ import { Pagination } from '../historyLog/Pagination';
 
 const LEVEL = { info: 'text-gray-500', warn: 'text-amber-500', error: 'text-red-500' };
 
-// Controlled: `rows` là ĐÚNG trang hiện tại (server đã cắt theo offset/limit),
-// `total` = tổng device_logs thật theo filter → phân trang server-side, đổi trang = refetch.
 export const RecentActivityTable = ({ rows, total, currentPage, itemsPerPage, onPageChange, devices, deviceFilter, onFilter }) => {
   const { t, locale } = usePreferences();
   const totalPages = Math.max(1, Math.ceil(total / itemsPerPage));

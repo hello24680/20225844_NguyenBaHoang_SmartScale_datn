@@ -1,5 +1,3 @@
-// Từ điển i18n — key phẳng dạng "area.name". Luôn thêm ĐỦ cả en + vi cho mỗi key.
-// Dùng qua usePreferences().t('key', { var }). Fallback: vi[key] ?? en[key] ?? key.
 export const translations = {
   en: {
     // common

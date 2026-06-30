@@ -13,13 +13,13 @@ import { usePreferences } from './hooks/usePreferences';
 import { weightService } from './services/weightService';
 
 const POLL_INTERVAL_MS = 60000; // 1 phút (nút "Làm mới" để cập nhật ngay khi cần)
-const CHROMELESS_PATHS = ['/board']; // trang full màn hình (TV), không Sidebar dù đã đăng nhập
+const CHROMELESS_PATHS = ['/board']; // trang full màn hình (TV)
 
 function AppContent() {
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
 
-  // Auto-close mobile drawer khi route change (kể cả programmatic navigate khi logout)
+  // Auto-close mobile drawer khi route change
   useEffect(() => {
     const checkbox = document.getElementById('main-drawer');
     if (checkbox) checkbox.checked = false;
@@ -30,7 +30,6 @@ function AppContent() {
   const [refreshing, setRefreshing] = useState(false);
   const { unit, setUnit } = usePreferences();
 
-  // Nguồn dữ liệu duy nhất = DB. currentRecord = lượt mới nhất (history[0]).
   const loadData = async () => {
     try {
       const historyData = await weightService.getHistory();
@@ -120,7 +119,6 @@ function AppContent() {
 
 function App() {
   return (
-    // basename theo base lúc build (deploy dưới /scale); dev base='/' nên không đổi gì
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <AuthProvider>
         <PreferencesProvider>

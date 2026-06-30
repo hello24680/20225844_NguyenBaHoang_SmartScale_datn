@@ -46,7 +46,7 @@ export const AccountTab = () => {
             <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{t('acct.confirmTitle')}</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{t('acct.confirmDesc')}</p>
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('acct.typeExact')}</p>
-            {/* select-none + chặn paste: buộc gõ tay → tỉnh táo mới xoá được */}
+            {/* select-none + chặn paste: buộc gõ tay */}
             <p className="select-none mb-2 rounded-lg border border-dashed border-red-300 px-3 py-2 text-center font-medium text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300">
               {phrase}
             </p>

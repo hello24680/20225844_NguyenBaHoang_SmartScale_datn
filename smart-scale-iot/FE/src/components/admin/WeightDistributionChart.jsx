@@ -2,13 +2,11 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { usePreferences } from '../../hooks/usePreferences';
 import { convertWeightUnit } from '../../utils/weightHandlers';
 
-// Khớp width_bucket(weight,40,100,6) ở BE → 8 bucket cố định theo thứ tự (mép tính bằng kg)
 const KG_EDGES = [40, 50, 60, 70, 80, 90, 100];
 
 export const WeightDistributionChart = ({ data }) => {
   const { t, unit } = usePreferences();
 
-  // Đổi NHÃN mép bucket sang đơn vị đang chọn (count giữ nguyên — chỉ relabel, cùng tập dữ liệu)
   const e = KG_EDGES.map((kg) => Math.round(convertWeightUnit(kg, 'kg', unit)));
   const labels = [
     `<${e[0]}`,

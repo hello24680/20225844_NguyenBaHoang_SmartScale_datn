@@ -14,7 +14,7 @@ const parseISO = (s) => {
   return { y, m, d };
 };
 
-// { y, m, d } → chuỗi hiển thị theo locale (vi: dd/mm/yyyy · en: mm/dd/yyyy)
+// { y, m, d } → chuỗi hiển thị theo locale (dd/mm/yyyy · en: mm/dd/yyyy)
 const fmtText = (parts, lang) => {
   if (!parts) return '';
   const { y, m, d } = parts;
@@ -23,7 +23,7 @@ const fmtText = (parts, lang) => {
   return `${pad(m)}/${pad(d)}/${y}`;
 };
 
-// chuỗi gõ tay → 'YYYY-MM-DD' | null (parse rộng rãi: chấp nhận / - .)
+// chuỗi gõ tay → 'YYYY-MM-DD' | null
 const parseText = (text, lang) => {
   const parts = text.split(/[/\-.]/).map((x) => Number(x.trim()));
   if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
@@ -34,8 +34,6 @@ const parseText = (text, lang) => {
   return `${y}-${pad(m)}-${pad(d)}`;
 };
 
-// Date field gõ tay được + lịch popup (mũi tên đổi tháng · bấm tiêu đề mở lưới năm cuộn gọn — hợp ngày sinh).
-// value: 'YYYY-MM-DD' | '' | null ; onChange(iso | null). Giữ nguyên hợp đồng với input[type=date] cũ.
 export const DateField = ({ value, onChange, className = '' }) => {
   const { t, lang, locale } = usePreferences();
   const localeTag = locale;
@@ -50,12 +48,10 @@ export const DateField = ({ value, onChange, className = '' }) => {
     return s ? { y: s.y, m: s.m - 1 } : { y: today.y, m: today.m };
   });
 
-  // Đồng bộ text khi value/locale đổi từ ngoài (không setState trong effect — chỉnh ngay trong render)
   const syncKey = `${value || ''}|${lang}`;
   const [prevKey, setPrevKey] = useState(syncKey);
   if (syncKey !== prevKey) { setPrevKey(syncKey); setText(fmtText(parseISO(value), lang)); }
 
-  // Bấm ra ngoài → đóng popup
   useEffect(() => {
     if (!open) return;
     const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -77,7 +73,7 @@ export const DateField = ({ value, onChange, className = '' }) => {
     if (text.trim() === '') { onChange(null); return; }
     const iso = parseText(text, lang);
     if (iso) { onChange(iso); setText(fmtText(parseISO(iso), lang)); }
-    else { setText(fmtText(sel, lang)); } // gõ sai → khôi phục giá trị hợp lệ cũ
+    else { setText(fmtText(sel, lang)); }
   };
 
   const openPicker = () => {
@@ -87,7 +83,6 @@ export const DateField = ({ value, onChange, className = '' }) => {
     setOpen((o) => !o);
   };
 
-  // Đổi tháng bằng mũi tên (tự cuộn năm, kẹp trong [MIN_YEAR, năm nay])
   const shiftMonth = (delta) => setView((v) => {
     const base = new Date(v.y, v.m + delta, 1);
     const y = base.getFullYear();
@@ -103,7 +98,6 @@ export const DateField = ({ value, onChange, className = '' }) => {
     setOpen(false);
   };
 
-  // Lưới ngày: ô trống đầu tháng + các ngày
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
   const lead = new Date(view.y, view.m, 1).getDay(); // 0=CN
   const cells = [];
@@ -135,7 +129,6 @@ export const DateField = ({ value, onChange, className = '' }) => {
 
       {open && (
         <div className="absolute z-30 bottom-full mb-1 w-64 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111618] shadow-lg p-3 animate-in fade-in">
-          {/* Header: ‹  Tháng Năm  › — bấm tiêu đề để mở/đóng lưới chọn năm */}
           <div className="flex items-center justify-between mb-2">
             <button type="button" onClick={() => shiftMonth(-1)} className={navBtn} aria-label="prev"><ChevronLeft className="w-4 h-4" /></button>
             <button type="button" onClick={() => setYearView((v) => !v)}

@@ -8,7 +8,7 @@ import { HistoryTable } from '../components/dashboard/HistoryTable';
 
 const pad = (n) => String(n).padStart(2, '0');
 
-// Cửa sổ kỳ: tuần = T2→CN của tuần này; tháng = mùng 1→hết tháng này. + nhãn hiển thị.
+// Cửa sổ tuần/tháng: từ 0h00 ngày đầu → 0h00 ngày cuối (không tính giây, phút, giờ). Trả về {from, to, label}.
 const computePeriod = (mode, nowMs, t) => {
   const d = new Date(nowMs);
   if (mode === 'week') {
@@ -28,9 +28,7 @@ const computePeriod = (mode, nowMs, t) => {
 
 export const Dashboard = ({ currentRecord, history, unit, setUnit, lastUpdated, onRefresh, refreshing }) => {
   const { t } = usePreferences();
-  const [mode, setMode] = useState('month');      // 'week' | 'month' (mặc định tháng này)
-  // Mốc "bây giờ" = thời điểm App cập nhật gần nhất (poll mỗi 1') → kỳ TỰ NHẢY sang tuần/tháng mới
-  // khi qua ranh giới thời gian mà không cần F5; trước lần load đầu (lastUpdated=0) dùng mốc lúc mount.
+  const [mode, setMode] = useState('month');      // 'week' | 'month'
   const [mountNow] = useState(() => Date.now());
   const now = lastUpdated || mountNow;
   const [periodRows, setPeriodRows] = useState([]);
@@ -38,7 +36,7 @@ export const Dashboard = ({ currentRecord, history, unit, setUnit, lastUpdated, 
 
   const { from, to, label: periodLabel } = useMemo(() => computePeriod(mode, now, t), [mode, now, t]);
 
-  // Nạp dữ liệu kỳ (server-side, dùng from/to). Refetch khi đổi kỳ hoặc khi App poll/Làm mới (lastUpdated).
+  // Refetch dữ liệu khi đổi mode hoặc lastUpdated (cân mới → refetch)
   useEffect(() => {
     let alive = true;
     weightService.getRange({ from, to })

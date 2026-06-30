@@ -4,9 +4,8 @@ import { usePreferences } from '../hooks/usePreferences';
 import { ErrorScreen } from './common/ErrorScreen';
 import { Icon } from './Icon';
 
-const BOARD_RELOAD_MS = 6000; // /board chạy không người trông (TV cổng trường) → tự tải lại
+const BOARD_RELOAD_MS = 6000; 
 
-// Fallback khi component con crash lúc render; /board (TV) tự tải lại, trang thường có nút bấm.
 function ErrorFallback({ error }) {
   const { t } = usePreferences();
   const isBoard = typeof window !== 'undefined' && window.location.pathname === `${import.meta.env.BASE_URL}board`;
@@ -40,7 +39,6 @@ function ErrorFallback({ error }) {
   );
 }
 
-// Bọc quanh cây app — bắt mọi render crash của trang con.
 export function AppErrorBoundary({ children }) {
   return <ErrorBoundary FallbackComponent={ErrorFallback}>{children}</ErrorBoundary>;
 }
