@@ -46,7 +46,7 @@ logs/
 .vscode/launch.json
 .vscode/ipch
 
-# Firmware secrets — constants.h chứa mật khẩu WiFi/MQTT thật → KHÔNG commit (dùng constants.example.h làm mẫu)
+# Firmware secrets
 esp32/Smart_scale_esp32/include/constants.h
 
 # ===== Testing & Coverage =====
@@ -105,6 +105,9 @@ skills-lock.json
 *.asta.lock
 docs/review/
 docs/hardware/
+docs/test/
+docs/MIMO_Scale_Schematic.pdf
+docs/astah_diagram.asta
 
 # Keep these files
 !.gitignore
