@@ -1,6 +1,3 @@
-// Offline buffer (F-WIFI-04): mất MQTT → append /buffer.jsonl, online → replay FIFO (QoS0).
-// Checkpoint NVS "scale_buf": seq=id kế tiếp, sent=seq cao nhất đã gửi (seq<=sent là prefix đã gửi).
-// KHÔNG thread-safe — chỉ gọi từ main loop; reboot giữa append có thể thủng seq (vô hại cho dedup).
 #include "offline_buffer.h"
 #include "constants.h"
 #include "mqtt_client.h"

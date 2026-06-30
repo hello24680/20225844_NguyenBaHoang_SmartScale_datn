@@ -39,14 +39,14 @@ String wifi_get_weigh_state();
 float wifi_get_last_weight();
 void wifi_trigger_weigh();
 
-// ---- v2: NVS creds helpers (namespace "wifi") ----
+// ---- NVS creds helpers (namespace "wifi") ----
 bool wifi_creds_load(String& ssid, String& pass);
 bool wifi_creds_save(const String& ssid, const String& pass);
 bool wifi_creds_clear();
 void wifi_set_force_ap_flag();
 bool wifi_take_force_ap_flag();
 
-// ---- v2: non-blocking WiFi/AP/Offline state machine ----
+// ---- non-blocking WiFi/AP/Offline state machine ----
 void wifi_setup();          // goi 1 lan trong setup()
 void wifi_tick();           // goi moi loop()
 bool wifi_is_offline();     // true khi OFFLINE

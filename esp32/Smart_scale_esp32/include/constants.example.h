@@ -1,6 +1,5 @@
 // ESP32 Smart Scale - Hardware Constants (TEMPLATE)
 // SETUP: cp include/constants.example.h include/constants.h → điền WiFi + MQTT credentials thật.
-// `constants.h` đã được .gitignore (chứa mật khẩu) → KHÔNG commit.
 
 #ifndef CONSTANTS_H
 #define CONSTANTS_H

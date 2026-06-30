@@ -457,14 +457,14 @@ bool wifi_config_init() {
     Serial.print("[WiFi] AP IP: ");
     Serial.println(WiFi.softAPIP());
 
-    // Now it's safe to start the captive portal (DNS server)
+    // start the captive portal (DNS server)
     Serial.println("[WiFi] Starting Captive Portal...");
     setup_captive_portal();
 
     Serial.println("[WiFi] Captive Portal is ACTIVE!");
     Serial.println("[WiFi] Connect to 'ESP32-SmartScale' and browser will auto-open!\n");
     
-    // Now we need to keep processing captive portal requests
+    // keep processing captive portal requests
     // while waiting for WiFi configuration
     unsigned long start_time = millis();
     const unsigned long timeout = 300000; // 5 minutes
@@ -698,14 +698,6 @@ void wifi_trigger_weigh() {
     start_weighing();
 }
 
-// =====================================================================
-// v2 (29/05/2026) — Non-blocking WiFi/AP/Offline state machine
-// Thay luong blocking wifi_config_init()/WiFiSelfEnroll.
-// Ref: docs/review/design/sta-ap-design.md + planning/sta-ap-implementation-plan.md
-// (Cac ham cu wifi_config_init/_force_ap/_check_connection con day nhung
-//  KHONG con duoc goi — don han + tach file la task refactor rieng.)
-// =====================================================================
-
 static Preferences wifiPrefs;
 
 enum WifiState { WST_STA_TRY, WST_DEFAULT_TRY, WST_STA_RUN, WST_STA_RECONNECT, WST_OFFLINE, WST_AP };
@@ -807,7 +799,7 @@ static void handleScan() {
   WiFi.scanDelete();
   apServer.send(200, "application/json", out);
 }
-// Bug-fix loi: test ket noi STA bang creds moi TRUOC khi luu.
+
 static void handleSave() {
   String ssid = apServer.arg("ssid");
   String pass = apServer.arg("pass");
@@ -831,7 +823,7 @@ static void handleSave() {
       apServer.send(200, "text/html", "<h3>Da luu. Dang khoi dong lai...</h3>");
     }
     delay(1000);
-    ESP.restart();                              // creds da verify -> boot STA khong loop
+    ESP.restart(); 
   } else {
     Serial.println("[Portal] test FAIL -> giu AP");
     WiFi.disconnect();
@@ -849,7 +841,6 @@ static void handleCaptive() {
 void wifi_enter_ap() {
   Serial.println("[WiFi] === AP MODE ===");
   wifi_stop_weigh_server();
-  // LittleFS đã mount 1 lần trong setup() (main.cpp) — KHÔNG remount ở đây (tránh hỏng FS).
 
   WiFi.mode(WIFI_AP_STA);    // AP_STA: /scan + /save test-connect can STA
   String mac = device_get_config().deviceId;       // 12 hex
@@ -981,7 +972,6 @@ void wifi_tick() {
       break;
 
     case WST_OFFLINE:
-      // Bo retry STA chu dong. Van tu hoi phuc neu WiFi tu len lai — TRU khi
       // force_offline (BT2 ep offline thu cong): giu offline, khong tu noi lai.
       if (!force_offline && WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
       break;

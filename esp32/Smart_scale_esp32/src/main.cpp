@@ -1,5 +1,3 @@
-// ESP32 Smart Scale - Main: auto-detect weighing state machine + OLED page system + WiFi/MQTT
-
 #include <Arduino.h>
 #include "constants.h"
 #include "scale_sensor.h"
@@ -9,7 +7,7 @@
 #include "device_config.h"
 
 // 0 = hardware bring-up (tat WiFi/MQTT/web), 1 = full system
-#define ENABLE_NETWORK 1   // can nguon khoe/pin du phong — nguon USB yeu gay brownout khi bat mang
+#define ENABLE_NETWORK 1  
 
 #if ENABLE_NETWORK
   #include "wifi_config.h"

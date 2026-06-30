@@ -14,9 +14,9 @@ bool mqtt_connect();
 void mqtt_loop();
 bool mqtt_is_connected();
 
-// Publishers (đúng schema v4)
+// Publishers (schema v4)
 void mqtt_publish_weight(float weight, const char* weightStatus);
-// Publish 1 record offline replay (kèm seq + offlineSec thật). Trả về kết quả publish() (QoS0).
+// Publish 1 record offline replay (seq + offlineSec). Trả về kết quả publish() (QoS0).
 bool mqtt_publish_weight_buffered(float weight, const char* weightStatus, uint32_t offlineSec, uint32_t seq);
 void mqtt_publish_config_ack(bool success, const char* message);
 void mqtt_publish_wifi_ack(bool success, const char* ssid, const char* reason);
