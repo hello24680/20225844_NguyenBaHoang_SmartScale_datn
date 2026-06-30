@@ -32,7 +32,6 @@ const deleteWeight = async (id) => {
 };
 
 // Thống kê toàn tập của chủ sở hữu (admin = toàn DB): tổng / max / min / mới nhất.
-// KHÔNG theo filter bảng — luôn là toàn bộ của user/admin (khớp hành vi thẻ Thống kê cũ).
 const getWeightStats = async ({ userId } = {}) => {
   const where = userId !== undefined && userId !== null ? { userId } : {};
   const [agg, newest] = await Promise.all([

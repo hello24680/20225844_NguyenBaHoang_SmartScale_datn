@@ -6,7 +6,7 @@ const USER_FIELDS = ['name', 'email', 'notifyByEmail'];
 // Field thuộc bảng user_info (profile)
 const INFO_FIELDS = ['avatarUrl', 'coverUrl', 'phone', 'location', 'bio', 'gender', 'birthDate', 'heightCm'];
 
-// Phẳng hóa profile cho FE: gộp user_info lên root + joinDate; bỏ field nhạy cảm.
+// Phẳng hóa profile cho FE: gộp user_info lên root + joinDate
 const serializeProfile = (user) => {
   if (!user) return user;
   const { passwordHash, resetCode, resetCodeExpiresAt, info, ...rest } = user;
@@ -24,7 +24,7 @@ const serializeProfile = (user) => {
   };
 };
 
-// Get user profile. Truyền userId nếu có (sau auth); nếu không lấy user đầu tiên (legacy).
+// Get user profile. Truyền userId nếu có (sau auth)
 const getProfile = async (userId) => {
   const where = userId ? { id: userId } : undefined;
   const user = where
@@ -38,7 +38,7 @@ const getProfile = async (userId) => {
   return serializeProfile(user);
 };
 
-// Update profile. Tách field user vs user_info; password nếu có thì hash.
+// Update profile
 const updateProfile = async (userId, updateData) => {
   // Resolve target user (legacy: first user nếu chưa có userId)
   const target = userId
@@ -103,7 +103,7 @@ const changePassword = async (userId, { currentPassword, newPassword }) => {
   return { changed: true };
 };
 
-// Xoá tài khoản — xác nhận bằng gõ câu (kiểm phía FE). Cascade: UserInfo + ClaimTicket; WeightRecord.userId → NULL (giữ làm khách).
+// Xoá tài khoản — xác nhận bằng gõ câu (kiểm phía FE). Cascade: UserInfo + ClaimTicket; WeightRecord.userId
 const deleteAccount = async (userId) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new Error('User not found');

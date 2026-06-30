@@ -14,9 +14,9 @@ const app = express();
 // Middlewares
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-  credentials: false  // dùng Authorization header, không phải cookie
+  credentials: false  // dùng Authorization header
 }));
-// limit 5mb: avatar/cover gửi dưới dạng base64 trong JSON (mặc định 100kb → ảnh cover sẽ 413)
+// limit 5mb: avatar/cover gửi dưới dạng base64 trong JSON
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
@@ -54,7 +54,7 @@ const startServer = async () => {
   try {
     await testDatabaseConnection();
 
-    // Init MQTT publisher (publish-only, for admin REST → ESP32 cmd)
+    // Init MQTT publisher (publish-only client)
     mqttPublisher.init();
 
     app.listen(PORT, () => {

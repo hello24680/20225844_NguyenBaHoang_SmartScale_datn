@@ -1,9 +1,8 @@
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 
-// Pepper = secret toàn app (PASSWORD_PEPPER trong .env, NẰM NGOÀI DB).
+// Pepper = secret toàn app
 // HMAC mật khẩu với pepper TRƯỚC khi bcrypt: (1) trộn pepper vào, (2) đầu ra cố định 64 byte
-// → tránh luôn giới hạn 72-byte của bcrypt. Đổi/mất pepper = toàn bộ hash cũ vô hiệu.
 const PEPPER = process.env.PASSWORD_PEPPER || '';
 if (!PEPPER) {
   console.warn('[password] PASSWORD_PEPPER chưa set — vẫn băm được nhưng KHÔNG có pepper.');

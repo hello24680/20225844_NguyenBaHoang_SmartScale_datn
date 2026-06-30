@@ -1,4 +1,4 @@
-// Lưu OTP tiền-đăng-ký trong RAM (account chưa tồn tại nên không ghi DB); restart mất mã — chấp nhận vì TTL 5'.
+// Lưu OTP tiền-đăng-ký trong RAM.
 const store = new Map();
 
 const keyOf = (email) => `reg:${String(email).toLowerCase()}`;

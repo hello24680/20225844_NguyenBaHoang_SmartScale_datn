@@ -2,7 +2,7 @@ const publicBoardService = require('../services/publicBoardService');
 
 const BOARD_DEVICE_ID = process.env.PUBLIC_BOARD_DEVICE_ID || '';
 
-// GET /api/v1/public/board/recent — CÔNG KHAI (không auth), chỉ trả field ẩn danh
+// GET /api/v1/public/board/recent
 const getRecentBoard = async (req, res, next) => {
   try {
     if (!BOARD_DEVICE_ID) {

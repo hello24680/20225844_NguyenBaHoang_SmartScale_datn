@@ -6,7 +6,7 @@ const getAvailability = async (req, res, next) => {
     const { deviceId, k } = req.query;
     if (!deviceId) return res.status(400).json({ success: false, message: 'deviceId required' });
     const result = await claimService.getAvailability(deviceId, k);
-    // QR invalid → 410 Gone để FE dễ phân biệt với busy
+    // QR invalid
     if (result.error === 'invalid_qr')      return res.status(410).json(result);
     if (result.error === 'device_not_found') return res.status(404).json(result);
     res.json(result);

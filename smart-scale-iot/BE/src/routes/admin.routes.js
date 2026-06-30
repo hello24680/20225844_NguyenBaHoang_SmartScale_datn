@@ -8,7 +8,7 @@ const router = express.Router();
 
 router.use(requireAuth, requireAdmin);
 
-// Analytics (đặt trước /devices/:id để route tĩnh không bị :id nuốt)
+// Analytics
 router.get('/stats/overview',            adminController.getOverview);
 router.get('/stats/weight-trend',        adminController.getWeightTrend);
 router.get('/stats/weight-distribution', adminController.getWeightDistribution);

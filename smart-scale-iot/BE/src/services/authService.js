@@ -27,7 +27,7 @@ const sanitize = (user) => ({
   role: user.role
 });
 
-// POST /auth/send-register-code — kiểm định dạng + chưa tồn tại rồi mới gửi mã (mã sống trong codeStore, account CHƯA tạo).
+// POST /auth/send-register-code
 const sendRegisterCode = async ({ email }) => {
   if (!email) throw new Error('Thiếu email');
   if (!EMAIL_RE.test(email)) throw new Error('Email không hợp lệ');
@@ -60,7 +60,7 @@ const register = async ({ email, password, name, code }) => {
     throw new Error('Email đã được đăng ký');
   }
 
-  // OTP xác thực email (gửi qua /auth/send-register-code) — chứng minh email có thật trước khi tạo account
+  // OTP xác thực email
   if (!code) throw new Error('Thiếu mã xác nhận email');
   const entry = codeStore.get(email);
   if (!entry) throw new Error('Mã xác nhận đã hết hạn hoặc chưa được gửi');
@@ -98,7 +98,7 @@ const login = async ({ email, password }) => {
   return { token: signToken(user), user: sanitize(user) };
 };
 
-// Đọc đầy đủ user (có info) cho endpoint /me
+// Đọc đầy đủ user
 const getMe = async (userId) => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -109,7 +109,7 @@ const getMe = async (userId) => {
   return rest;
 };
 
-// POST /auth/forgot-password — sinh mã 4 số; luôn trả thành công (không lộ email tồn tại), trừ khi vượt rate limit
+// POST /auth/forgot-password
 const forgotPassword = async ({ email }) => {
   if (!email) throw new Error('Thiếu email');
   // Giới hạn 3 lần / email / 15 phút (chống spam gửi mail).
@@ -123,7 +123,7 @@ const forgotPassword = async ({ email }) => {
       where: { id: user.id },
       data: { resetCode: code, resetCodeExpiresAt: new Date(Date.now() + RESET_TTL_MS) },
     });
-    // Mail best-effort: lỗi → log nhưng vẫn trả thành công (mã đã lưu DB, không lộ email tồn tại)
+    // Mail best-effort
     try {
       await sendResetCode(email, code);
     } catch (e) {
@@ -133,7 +133,7 @@ const forgotPassword = async ({ email }) => {
   return { sent: true };
 };
 
-// POST /auth/verify-reset-code — kiểm mã khớp + chưa hết hạn (chưa đổi gì).
+// POST /auth/verify-reset-code
 const verifyResetCode = async ({ email, code }) => {
   if (!email || !code) throw new Error('Thiếu email hoặc mã');
   const user = await prisma.user.findUnique({ where: { email } });
@@ -146,7 +146,7 @@ const verifyResetCode = async ({ email, code }) => {
   return { valid: true };
 };
 
-// POST /auth/reset-password — verify lại mã rồi đổi mật khẩu, clear mã.
+// POST /auth/reset-password
 const resetPassword = async ({ email, code, newPassword }) => {
   if (!email || !code || !newPassword) throw new Error('Thiếu thông tin');
   if (newPassword.length < 6) throw new Error('Mật khẩu phải ≥ 6 ký tự');

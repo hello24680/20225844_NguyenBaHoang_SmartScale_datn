@@ -30,7 +30,7 @@ const login = async (req, res, next) => {
   }
 };
 
-// POST /api/v1/auth/logout — stateless (FE xoá localStorage); giữ endpoint cho audit sau này
+// POST /api/v1/auth/logout
 const logout = (req, res) => {
   res.json({ success: true, message: 'Đã đăng xuất' });
 };

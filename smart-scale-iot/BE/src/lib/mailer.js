@@ -1,7 +1,7 @@
 const nodemailer = require('nodemailer');
 const path = require('path');
 
-// Logo thương hiệu nhúng CID inline (Gmail không render SVG) — PNG render từ FE public/logo.svg
+// Logo thương hiệu nhúng CID inline — PNG render từ FE public/logo.svg
 const logoAttachment = {
   filename: 'logo.png',
   path: path.join(__dirname, '../assets/logo-email.png'),
@@ -11,7 +11,7 @@ const brandHeaderHtml = `
             <img src="cid:brandlogo" width="44" height="44" alt="" style="display:inline-block;vertical-align:middle;" />
             <span style="font-size:22px;font-weight:bold;color:#0d9fe7;letter-spacing:0.5px;vertical-align:middle;padding-left:8px;">Smart Scale</span>`;
 
-// Tạo transporter 1 lần, lazy (sau khi dotenv đã load ở server.js).
+// Tạo transporter 1 lần.
 let transporter = null;
 const getTransporter = () => {
   if (!transporter) {
@@ -90,7 +90,7 @@ const sendRegisterCode = async (email, code) => {
   });
 };
 
-// Format thời điểm theo giờ VN (formatToParts → ổn định mọi phiên bản ICU/Node).
+// Format thời điểm theo giờ VN.
 const formatVNDateTime = (date) => {
   const parts = new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit', month: '2-digit', year: 'numeric',

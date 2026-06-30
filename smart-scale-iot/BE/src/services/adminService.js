@@ -1,5 +1,4 @@
 // Admin service — device config/wifi qua REST + analytics tổng quan hệ thống.
-// Flow sync: REST → DB (authoritative) → publish MQTT cmd → ESP32 ACK → worker update sync col.
 
 const prisma = require('../config/prisma.client');
 const mqttPublisher = require('../lib/mqttPublisher');
@@ -22,7 +21,7 @@ const getDevice = async (deviceId) => {
       wifiPendingSince: true,
       wifiSyncedAt: true,
       wifiSyncFailed: true,
-      claimSecret: true,       // admin xem được để build QR URL
+      claimSecret: true,
       claimRotatedAt: true,
       createdAt: true,
       updatedAt: true,
@@ -39,7 +38,7 @@ const rotateQr = async (deviceId) => {
     where: { deviceId },
     data: { claimSecret, claimRotatedAt },
   });
-  // Đồng thời xoá toàn bộ ticket active cho deviceId — old QR đã giữ chỗ cũng bị huỷ
+  // Đồng thời xoá toàn bộ ticket active cho deviceId
   await prisma.claimTicket.deleteMany({ where: { deviceId } });
   await prisma.deviceLog.create({ data: { deviceId, level: 'info', message: '[admin] Đổi mã QR claim' } });
   return { success: true, claimSecret, claimRotatedAt };
@@ -75,7 +74,7 @@ const updateConfig = async (deviceId, data) => {
 };
 
 const updateWifi = async (deviceId, { ssid, password }) => {
-  // 1. Save pending state (chưa update ssid/password thật trên DB — đợi ACK ESP32 báo apply OK)
+  // 1. Save pending state
   await prisma.device.update({
     where: { deviceId },
     data: { wifiPendingSince: new Date(), wifiSyncFailed: false },
@@ -100,11 +99,10 @@ const updateWifi = async (deviceId, { ssid, password }) => {
 
 // ─── ANALYTICS ──────────────────────────────────────────────────────────────
 
-// Online = lastSeen trong ngưỡng (suy ra realtime; KHÔNG tin cột status vì worker chỉ set 'online').
 const isOnline = (lastSeen) =>
   !!lastSeen && (Date.now() - new Date(lastSeen).getTime()) <= DEVICE_OFFLINE_THRESHOLD_MS;
 
-// KPI tổng quan + guest/user split (1 call cho cả KPI cards + donut).
+// KPI tổng quan + guest/user split
 const getOverview = async () => {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
@@ -170,7 +168,7 @@ const getWeightDistribution = async () => {
   return result;
 };
 
-// List mọi device + health (online suy từ lastSeen, lỗi gần nhất từ device_logs).
+// List mọi device + health.
 const listDevices = async () => {
   const devices = await prisma.device.findMany({ orderBy: { deviceId: 'asc' } });
   return Promise.all(devices.map(async (d) => {
@@ -198,8 +196,8 @@ const listDevices = async () => {
   }));
 };
 
-// Recent activity từ device_logs (gồm cả thao tác admin đã log ở trên). Filter optional theo device.
-// Phân trang server-side: trả { rows, total } để FE hiện tổng thật + duyệt mọi trang (không còn trần cứng).
+// Recent activity từ device_logs
+// Phân trang server-side: trả { rows, total }
 const getActivity = async ({ deviceId, limit = 10, offset = 0 } = {}) => {
   const where = deviceId ? { deviceId } : {};
   const take = Math.min(Number(limit) || 10, 100);
