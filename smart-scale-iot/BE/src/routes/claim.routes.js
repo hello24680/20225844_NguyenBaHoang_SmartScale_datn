@@ -1,11 +1,4 @@
-/**
- * Claim routes (mount tại /api/v1/claim).
- *
- * - GET /availability — public (user chưa login cũng thấy busy state)
- * - POST /reserve     — requireAuth (giữ vé 30s)
- * - DELETE /reserve   — requireAuth (huỷ vé)
- * - GET /status       — requireAuth (poll trạng thái claim)
- */
+// Claim routes (mount tại /api/v1/claim) — /availability public, còn lại requireAuth.
 
 const express = require('express');
 const { requireAuth } = require('../middlewares/auth.middleware');

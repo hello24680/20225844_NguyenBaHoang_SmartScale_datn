@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { deviceService } from '../services/deviceService';
 import { adminService } from '../services/adminService';
 import { usePreferences } from '../hooks/usePreferences';
@@ -85,7 +85,7 @@ export const DeviceSettings = () => {
         try {
           const info = await deviceService.getInfo();
           if (info?.deviceId && list?.some((d) => d.deviceId === info.deviceId)) def = info.deviceId;
-        } catch { /* không có default → giữ cân đầu */ }
+        } catch { /* không có default*/ }
         if (def) setSelectedId(def);
         else setLoading(false);
       } catch (err) {

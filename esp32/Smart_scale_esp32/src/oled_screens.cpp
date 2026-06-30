@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * OLED Screens - Implementation
- * =====================================================================
- * Pure render functions. Caller (oled_display.cpp) handles
- * clearBuffer() + sendBuffer(). Each function ONLY draws.
- */
+// OLED Screens — pure render: caller (oled_display.cpp) lo clearBuffer() + sendBuffer(), ham chi ve
 #include "oled_screens.h"
 #include <WiFi.h>
 
@@ -12,8 +6,7 @@
 // Drawing helpers (private to this file)
 // =========================================================================
 
-// Ve WiFi icon 3-bar tai (x, y). RSSI thresholds: -80/-60 dBm.
-// Khong connected -> ve chu "X".
+// Ve WiFi icon 3-bar tai (x, y), thresholds -80/-60 dBm; khong connected -> ve "X"
 static void drawWifiIcon(U8G2 &u8g2, int x, int y, bool connected, int rssi) {
   if (!connected) {
     u8g2.setFont(u8g2_font_5x7_tr);
@@ -55,13 +48,43 @@ static void drawCenteredUTF8(U8G2 &u8g2, int y, const char *text) {
   u8g2.print(text);
 }
 
+// Unifont tach bo VN ra 2 font con -> moi ky tu phai chon font con co glyph (1 font se mat net); tra ve be rong
+static int vnDraw(U8G2 &u8g2, int x, int y, const char *s) {
+  int x0 = x;
+  while (*s) {
+    unsigned char c = (unsigned char)*s;
+    uint16_t cp; int n;
+    if (c < 0x80)                { cp = c; n = 1; }
+    else if ((c & 0xE0) == 0xC0) { cp = ((c & 0x1F) << 6) | (s[1] & 0x3F); n = 2; }
+    else if ((c & 0xF0) == 0xE0) { cp = ((c & 0x0F) << 12) | ((s[1] & 0x3F) << 6) | (s[2] & 0x3F); n = 3; }
+    else                         { cp = '?'; n = 1; }
+    s += n;
+    u8g2.setFont(u8g2_font_unifont_t_vietnamese1);
+    if (!u8g2_IsGlyph(u8g2.getU8g2(), cp))
+      u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
+    x += u8g2.drawGlyph(x, y, cp);
+  }
+  return x - x0;
+}
+
+// Tieng Viet canh giua (unifont halfwidth ~8px/glyph).
+static void vnDrawCentered(U8G2 &u8g2, int y, const char *s) {
+  int n = 0;
+  for (const char *p = s; *p; p++) if ((*p & 0xC0) != 0x80) n++;  // dem codepoint
+  vnDraw(u8g2, (128 - n * 8) / 2, y, s);
+}
+
 // =========================================================================
 // P0 — WELCOME
 // =========================================================================
 void showWelcome(U8G2 &u8g2, const OledContext &ctx) {
-  // Logo: chu "S" lon font logisoso24 ben trai
-  u8g2.setFont(u8g2_font_logisoso24_tr);
-  u8g2.drawStr(2, 38, "S");
+  // Logo he thong: 3 cung song nua-tren (ban kinh 6/11/16) toa tu tam (16,33) + cham + thanh nen
+  const int lx = 16, ly = 33;
+  u8g2.drawCircle(lx, ly, 6,  U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+  u8g2.drawCircle(lx, ly, 11, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+  u8g2.drawCircle(lx, ly, 16, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+  u8g2.drawDisc(lx, ly, 1);              // cham nguon tin hieu
+  u8g2.drawRBox(lx - 12, 37, 24, 4, 1);  // thanh nen (ban can)
 
   // Tieu de "Smart Scale"
   u8g2.setFont(u8g2_font_7x13B_mf);
@@ -79,9 +102,7 @@ void showWelcome(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.drawHLine(0, 50, 128);
 
   // Status Vietnamese
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(2, 62);
-  u8g2.print("Đang khởi động...");
+  vnDraw(u8g2, 2, 62, "Đang khởi động...");
 }
 
 // =========================================================================
@@ -95,9 +116,13 @@ void showIdle(U8G2 &u8g2, const OledContext &ctx) {
   drawBatteryIcon(u8g2, 100, 9, ctx.battery_pct);
   u8g2.drawHLine(0, 12, 128);
 
-  // Center "Sẵn sàng" (Vietnamese)
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  drawCenteredUTF8(u8g2, 30, "Sẵn sàng");
+  // Center: "Sẵn sàng" — hoặc nhãn ép-offline thủ công (BT2)
+  if (ctx.manual_offline) {
+    u8g2.setFont(u8g2_font_6x10_tf);
+    drawCenteredUTF8(u8g2, 30, "OFFLINE (BT2)");
+  } else {
+    vnDrawCentered(u8g2, 30, "Sẵn sàng");
+  }
 
   // Hint "Bước lên cân" — hoặc số record offline chưa gửi (nếu có)
   if (ctx.buffered_count > 0) {
@@ -106,7 +131,7 @@ void showIdle(U8G2 &u8g2, const OledContext &ctx) {
     u8g2.setFont(u8g2_font_6x10_tf);
     drawCenteredUTF8(u8g2, 47, obuf);
   } else {
-    drawCenteredUTF8(u8g2, 47, "Bước lên cân");
+    vnDrawCentered(u8g2, 47, "Bước lên cân");
   }
 
   // Bottom bar
@@ -129,9 +154,7 @@ void showIdle(U8G2 &u8g2, const OledContext &ctx) {
 // =========================================================================
 void showWeighing(U8G2 &u8g2, const OledContext &ctx) {
   // Title (Vietnamese)
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(0, 10);
-  u8g2.print("Đang cân...");
+  vnDraw(u8g2, 0, 10, "Đang cân...");
   u8g2.drawHLine(0, 12, 128);
 
   // HUGE weight 1 decimal (font helvR24 — chi chu so)
@@ -175,9 +198,7 @@ void showWeighing(U8G2 &u8g2, const OledContext &ctx) {
 // =========================================================================
 void showComplete(U8G2 &u8g2, const OledContext &ctx) {
   // Title (Vietnamese, co glyph check)
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(0, 10);
-  u8g2.print("Hoàn thành");
+  vnDraw(u8g2, 0, 10, "Hoàn thành");
   u8g2.drawHLine(0, 12, 128);
 
   // HUGE weight 2 decimal
@@ -193,13 +214,10 @@ void showComplete(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.setFont(u8g2_font_7x13_mf);
   u8g2.drawStr(wx + wbw + 4, 40, "kg");
 
-  // Dòng dưới: CHỈ nhắc bước xuống khi đứng quá lâu.
-  // OLED không quan tâm đã lưu hay chưa (không hiển thị claim/saved status).
+  // Dòng dưới CHỈ nhắc bước xuống khi đứng quá lâu — không hiển thị claim/saved status
   u8g2.drawHLine(0, 50, 128);
   if (ctx.ask_stepoff) {
-    u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-    u8g2.setCursor(0, 62);
-    u8g2.print("Moi buoc xuong");        // không dấu, vừa màn 128px
+    vnDraw(u8g2, 0, 62, "Mời bước xuống");
   }
 }
 
@@ -231,11 +249,15 @@ void showInfo(U8G2 &u8g2, const OledContext &ctx) {
   }
 
   u8g2.setCursor(0, 44);
-  snprintf(buf, sizeof(buf), "WiFi:%s",
-           ctx.wifi_ssid ? ctx.wifi_ssid : "--");
-  u8g2.print(buf);
-  snprintf(buf, sizeof(buf), " %ddBm", ctx.wifi_rssi);
-  u8g2.print(buf);
+  if (ctx.manual_offline) {
+    u8g2.print("WiFi: OFFLINE (BT2)");
+  } else {
+    snprintf(buf, sizeof(buf), "WiFi:%s",
+             ctx.wifi_ssid ? ctx.wifi_ssid : "--");
+    u8g2.print(buf);
+    snprintf(buf, sizeof(buf), " %ddBm", ctx.wifi_rssi);
+    u8g2.print(buf);
+  }
 
   // Uptime
   uint32_t sec = millis() / 1000;
@@ -278,18 +300,34 @@ void showAPConfig(U8G2 &u8g2, const OledContext &ctx) {
 
   // Footer Vietnamese
   u8g2.drawHLine(0, 53, 128);
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(0, 64);
-  u8g2.print("Mở 192.168.4.1");
+  vnDraw(u8g2, 0, 64, "Mở 192.168.4.1");
 }
 
 // =========================================================================
 // BT3_HOLDING — giu BT3 de vao AP (progress 5s)
 // =========================================================================
 void showBT3Holding(U8G2 &u8g2, const OledContext &ctx) {
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(0, 14);
-  u8g2.print("Giữ để vào AP...");
+  vnDraw(u8g2, 0, 14, "Giữ để vào AP...");
+  u8g2.drawHLine(0, 18, 128);
+
+  uint8_t filled = ctx.stable_count > 5 ? 5 : ctx.stable_count;  // 0..5 (~giay da giu)
+  u8g2.drawFrame(4, 30, 100, 14);
+  if (filled > 0) u8g2.drawBox(6, 32, filled * 19, 10);
+
+  u8g2.setFont(u8g2_font_7x13B_mf);
+  char buf[8];
+  snprintf(buf, sizeof(buf), "%ds", 5 - filled);
+  u8g2.drawStr(108, 41, buf);
+
+  u8g2.setFont(u8g2_font_5x7_tr);
+  u8g2.drawStr(0, 62, "Nha truoc 5s = huy");
+}
+
+// =========================================================================
+// BT2_HOLDING — giu BT2 de khoi dong (reboot, progress 5s)
+// =========================================================================
+void showBT2Holding(U8G2 &u8g2, const OledContext &ctx) {
+  vnDraw(u8g2, 0, 14, "Giữ để khởi động");
   u8g2.drawHLine(0, 18, 128);
 
   uint8_t filled = ctx.stable_count > 5 ? 5 : ctx.stable_count;  // 0..5 (~giay da giu)
@@ -310,9 +348,7 @@ void showBT3Holding(U8G2 &u8g2, const OledContext &ctx) {
 // =========================================================================
 void showError(U8G2 &u8g2, const OledContext &ctx) {
   // Title (Vietnamese)
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
-  u8g2.setCursor(0, 12);
-  u8g2.print("LỖI THIẾT BỊ");
+  vnDraw(u8g2, 0, 12, "LỖI THIẾT BỊ");
   u8g2.drawHLine(0, 14, 128);
 
   // Ma loi
@@ -322,7 +358,6 @@ void showError(U8G2 &u8g2, const OledContext &ctx) {
   u8g2.print(ctx.error_code ? ctx.error_code : "E??");
 
   // Message lookup theo code
-  u8g2.setFont(u8g2_font_unifont_t_vietnamese2);
   const char* msg = "Lỗi không xác định";
   if (ctx.error_code) {
     if      (strstr(ctx.error_code, "E01")) msg = "Cảm biến HX711 lỗi";
@@ -330,8 +365,7 @@ void showError(U8G2 &u8g2, const OledContext &ctx) {
     else if (strstr(ctx.error_code, "E03")) msg = "Mất kết nối server";
     else if (strstr(ctx.error_code, "E04")) msg = "Pin yếu, cắm sạc";
   }
-  u8g2.setCursor(0, 46);
-  u8g2.print(msg);
+  vnDraw(u8g2, 0, 46, msg);
 
   // Footer
   u8g2.drawHLine(0, 53, 128);

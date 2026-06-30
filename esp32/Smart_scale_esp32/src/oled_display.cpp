@@ -1,8 +1,4 @@
-/*
- * =====================================================================
- * OLED Display - Implementation (U8g2 + Page System)
- * =====================================================================
- */
+// OLED Display - Implementation (U8g2 + Page System)
 #include "oled_display.h"
 #include "oled_screens.h"
 
@@ -45,8 +41,6 @@ void oled_update_context(const OledContext& ctx) {
   oled_ctx = ctx;
 }
 
-void oled_mark_dirty() { dirty = true; }
-
 OledPage oled_current_page() { return current_page; }
 
 // =========================================================================
@@ -58,6 +52,7 @@ static uint32_t refresh_interval_ms(OledPage page) {
     case OLED_WEIGHING:    return 200;
     case OLED_INFO:        return 1000;
     case OLED_BT3_HOLDING: return 200;
+    case OLED_BT2_HOLDING: return 200;
     default:               return 0;   // 0 = render once, then stop
   }
 }
@@ -67,10 +62,7 @@ void oled_render() {
 
   uint32_t now = millis();
 
-  // Auto-transition: WELCOME -> IDLE sau 15s. PHẢI kiểm TRƯỚC guard refresh bên dưới.
-  // WELCOME là trang tĩnh (interval=0) -> sau lần render đầu dirty=false, guard
-  // "!dirty && !time_due -> return" sẽ chặn; nếu đặt check SAU guard thì không bao giờ
-  // chạy tới -> kẹt mãi ở WELCOME (bug 01/06). oled_set_page() tự set dirty -> render IDLE ngay.
+  // WELCOME -> IDLE sau 15s: PHẢI kiểm TRƯỚC guard !dirty bên dưới (WELCOME tĩnh, interval=0 sẽ chặn vĩnh viễn).
   // (COMPLETE -> IDLE do main.cpp tự quản theo bước-xuống, KHÔNG auto ở đây.)
   if (current_page == OLED_WELCOME && (now - page_enter_ts) >= 15000) {
     oled_set_page(OLED_IDLE);
@@ -93,6 +85,7 @@ void oled_render() {
     case OLED_INFO:       showInfo(u8g2, oled_ctx); break;
     case OLED_AP_CONFIG:  showAPConfig(u8g2, oled_ctx); break;
     case OLED_BT3_HOLDING: showBT3Holding(u8g2, oled_ctx); break;
+    case OLED_BT2_HOLDING: showBT2Holding(u8g2, oled_ctx); break;
     case OLED_ERROR:      showError(u8g2, oled_ctx); break;
   }
   u8g2.sendBuffer();

@@ -1,6 +1,4 @@
-/*
- * Device Configuration - Implementation
- */
+// Device Configuration - Implementation
 
 #include "device_config.h"
 #include "constants.h"

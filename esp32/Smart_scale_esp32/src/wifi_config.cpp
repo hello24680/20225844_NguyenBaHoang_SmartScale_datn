@@ -1,12 +1,4 @@
-/*
- * =====================================================================
- * WiFi Configuration Module - Implementation (Using siotcore_sdk_v2)
- * =====================================================================
- * Wrapper for WiFiSelfEnroll library
- * Provides simple WiFi configuration with web interface
- * Includes Captive Portal for automatic redirect
- * Includes Web Weighing Interface with button
- */
+// WiFi Configuration Module — WiFiSelfEnroll wrapper + captive portal + web weighing interface
 
 #include "wifi_config.h"
 #include "oled_display.h"
@@ -216,9 +208,7 @@ const char REDIRECT_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-/**
- * Handle captive portal redirect for all requests
- */
+// Redirect cac request la ve trang setup
 void handle_captive_portal() {
     String url = weigh_server->uri();
     
@@ -231,9 +221,7 @@ void handle_captive_portal() {
     }
 }
 
-/**
- * Setup DNS and Web server for Captive Portal
- */
+// Setup DNS server cho Captive Portal
 void setup_captive_portal() {
     if (is_captive_portal_active) return;
     
@@ -250,9 +238,6 @@ void setup_captive_portal() {
     Serial.println("[Captive Portal] Activated!");
 }
 
-/**
- * Stop Captive Portal services
- */
 void stop_captive_portal() {
     if (dns_server != nullptr) {
         dns_server->stop();
@@ -264,9 +249,6 @@ void stop_captive_portal() {
     Serial.println("[Captive Portal] Deactivated!");
 }
 
-/**
- * Toggle Captive Portal on/off
- */
 void wifi_toggle_captive_portal() {
     if (is_captive_portal_active) {
         stop_captive_portal();
@@ -277,9 +259,7 @@ void wifi_toggle_captive_portal() {
     }
 }
 
-/**
- * Process DNS requests (call in loop)
- */
+// Process DNS requests (goi trong loop)
 void process_captive_portal() {
     if (is_captive_portal_active && dns_server != nullptr) {
         dns_server->processNextRequest();
@@ -290,9 +270,7 @@ void process_captive_portal() {
 // WEB SERVER API HANDLERS
 // =====================================================================
 
-/**
- * API: Start weighing
- */
+// API: start weighing
 void handle_api_start_weigh() {
     if (weighing_in_progress) {
         weigh_server->send(200, "application/json", 
@@ -304,9 +282,7 @@ void handle_api_start_weigh() {
     }
 }
 
-/**
- * API: Get weighing status
- */
+// API: weighing status JSON
 void handle_api_status() {
     String state_text = "Sẵn sàng";
     switch (current_state) {
@@ -325,16 +301,11 @@ void handle_api_status() {
     weigh_server->send(200, "application/json", json);
 }
 
-/**
- * Handle main weighing page
- */
 void handle_weigh_page() {
     weigh_server->send(200, "text/html", WEIGH_HTML);
 }
 
-/**
- * Start web server with weighing interface
- */
+// Start web server (port 80) voi weighing interface
 void wifi_start_weigh_server() {
     if (weigh_server != nullptr) {
         Serial.println("[Web Server] Already running");
@@ -360,9 +331,7 @@ void wifi_start_weigh_server() {
     Serial.println(wifi_get_ip());
 }
 
-/**
- * Handle web server requests (call in loop)
- */
+// Handle web server requests (goi trong loop)
 void wifi_handle_weigh_server() {
     if (weigh_server != nullptr) {
         weigh_server->handleClient();
@@ -370,18 +339,7 @@ void wifi_handle_weigh_server() {
     process_captive_portal();
 }
 
-/**
- * Initialize WiFi configuration system
- * This will:
- * 1. Try to connect to saved WiFi credentials
- * 2. If fails or BOOT button pressed, start AP mode with web interface
- * 3. Enable Captive Portal for automatic redirect
- * 4. Block until WiFi is configured and connected
- * 
- * Default AP credentials:
- * - SSID: "ESP32-SmartScale" 
- * - Password: "12345678"
- */
+// (Legacy, khong con duoc goi) Blocking init: thu saved WiFi, fail -> AP "ESP32-SmartScale"/"12345678" + captive portal
 bool wifi_config_init() {
     Serial.println("\n[WiFi] Initializing WiFi configuration...");
     
@@ -487,9 +445,7 @@ bool wifi_config_init() {
 
     Serial.println("[WiFi] Starting Access Point mode...");
 
-    // Bring up AP FIRST so the lwip netif exists before the DNS server
-    // tries to bind a UDP socket. Starting DNSServer with WiFi OFF causes
-    // `assert failed: tcpip_send_msg_wait_sem ... (Invalid mbox)`.
+    // Bring up AP BEFORE DNSServer — starting DNS with WiFi OFF asserts `tcpip_send_msg_wait_sem (Invalid mbox)`
     WiFi.mode(WIFI_AP_STA);
     if (!WiFi.softAP("ESP32-SmartScale", "12345678")) {
         Serial.println("[WiFi] ERROR: softAP() failed!");
@@ -501,14 +457,14 @@ bool wifi_config_init() {
     Serial.print("[WiFi] AP IP: ");
     Serial.println(WiFi.softAPIP());
 
-    // Now it's safe to start the captive portal (DNS server)
+    // start the captive portal (DNS server)
     Serial.println("[WiFi] Starting Captive Portal...");
     setup_captive_portal();
 
     Serial.println("[WiFi] Captive Portal is ACTIVE!");
     Serial.println("[WiFi] Connect to 'ESP32-SmartScale' and browser will auto-open!\n");
     
-    // Now we need to keep processing captive portal requests
+    // keep processing captive portal requests
     // while waiting for WiFi configuration
     unsigned long start_time = millis();
     const unsigned long timeout = 300000; // 5 minutes
@@ -536,16 +492,10 @@ bool wifi_config_init() {
     return false;
 }
 
-/**
- * Check if WiFi is connected
- */
 bool wifi_is_connected() {
     return (WiFi.status() == WL_CONNECTED);
 }
 
-/**
- * Get connected WiFi SSID
- */
 String wifi_get_ssid() {
     if (wifi_handler != nullptr) {
         return String(wifi_handler->GetSSID());
@@ -556,9 +506,6 @@ String wifi_get_ssid() {
     return "Not connected";
 }
 
-/**
- * Get IP address
- */
 String wifi_get_ip() {
     if (wifi_is_connected()) {
         return WiFi.localIP().toString();
@@ -751,20 +698,13 @@ void wifi_trigger_weigh() {
     start_weighing();
 }
 
-// =====================================================================
-// v2 (29/05/2026) — Non-blocking WiFi/AP/Offline state machine
-// Thay luong blocking wifi_config_init()/WiFiSelfEnroll.
-// Ref: docs/review/design/sta-ap-design.md + planning/sta-ap-implementation-plan.md
-// (Cac ham cu wifi_config_init/_force_ap/_check_connection con day nhung
-//  KHONG con duoc goi — don han + tach file la task refactor rieng.)
-// =====================================================================
-
 static Preferences wifiPrefs;
 
 enum WifiState { WST_STA_TRY, WST_DEFAULT_TRY, WST_STA_RUN, WST_STA_RECONNECT, WST_OFFLINE, WST_AP };
 static WifiState wstate = WST_OFFLINE;
 static uint32_t  wstate_since = 0;
 static bool      boot_from_empty_nvs = false;
+static bool      force_offline = false;   // BT2 ép offline thủ công (RAM, không NVS)
 
 // AP portal (192.168.4.1)
 static WebServer apServer(80);
@@ -859,7 +799,7 @@ static void handleScan() {
   WiFi.scanDelete();
   apServer.send(200, "application/json", out);
 }
-// Bug-fix loi: test ket noi STA bang creds moi TRUOC khi luu.
+
 static void handleSave() {
   String ssid = apServer.arg("ssid");
   String pass = apServer.arg("pass");
@@ -883,7 +823,7 @@ static void handleSave() {
       apServer.send(200, "text/html", "<h3>Da luu. Dang khoi dong lai...</h3>");
     }
     delay(1000);
-    ESP.restart();                              // creds da verify -> boot STA khong loop
+    ESP.restart(); 
   } else {
     Serial.println("[Portal] test FAIL -> giu AP");
     WiFi.disconnect();
@@ -901,7 +841,6 @@ static void handleCaptive() {
 void wifi_enter_ap() {
   Serial.println("[WiFi] === AP MODE ===");
   wifi_stop_weigh_server();
-  // LittleFS đã mount 1 lần trong setup() (main.cpp) — KHÔNG remount ở đây (tránh hỏng FS).
 
   WiFi.mode(WIFI_AP_STA);    // AP_STA: /scan + /save test-connect can STA
   String mac = device_get_config().deviceId;       // 12 hex
@@ -937,6 +876,31 @@ static void wifi_enter_offline() {
   wstate = WST_OFFLINE;
   Serial.println("[WiFi] === OFFLINE (van can, khong AP, khong retry) ===");
 }
+
+// BT2 toggle: ép offline THẬT (ngắt STA) / online lại (nạp creds + nối lại → replay sẵn có).
+// force_offline ở RAM → reboot quay về online bình thường.
+void wifi_set_offline(bool on) {
+  if (on) {
+    force_offline = true;
+    wifi_stop_weigh_server();
+    WiFi.disconnect(true);            // tắt STA thật → mqtt rớt → cân khi offline sẽ buffer_append
+    wstate = WST_OFFLINE; wstate_since = millis();
+    Serial.println("[WiFi] === FORCE OFFLINE (BT2) ===");
+  } else {
+    force_offline = false;
+    String ssid, pass;
+    if (wifi_creds_load(ssid, pass)) {
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(ssid.c_str(), pass.c_str());
+      wstate = WST_STA_RECONNECT; wstate_since = millis();
+      Serial.printf("[WiFi] FORCE ONLINE -> reconnect '%s'\n", ssid.c_str());
+    } else {
+      wstate = WST_OFFLINE; wstate_since = millis();   // NVS trống → vẫn offline
+      Serial.println("[WiFi] FORCE ONLINE nhung NVS trong -> van offline");
+    }
+  }
+}
+bool wifi_is_forced_offline() { return force_offline; }
 
 void wifi_setup() {
   WiFi.persistent(false);
@@ -1008,9 +972,8 @@ void wifi_tick() {
       break;
 
     case WST_OFFLINE:
-      // Bo retry STA chu dong (theo yeu cau: can dat o B1, co kiem tra dinh ky).
-      // Van tu hoi phuc neu WiFi tu len lai; muon doi WiFi -> BT3 long-press vao AP.
-      if (WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
+      // force_offline (BT2 ep offline thu cong): giu offline, khong tu noi lai.
+      if (!force_offline && WiFi.status() == WL_CONNECTED) { wifi_on_connected(); }
       break;
 
     case WST_AP:
@@ -1025,3 +988,4 @@ void wifi_tick() {
 }
 
 bool wifi_is_offline() { return wstate == WST_OFFLINE; }
+bool wifi_is_ap()      { return wstate == WST_AP; }

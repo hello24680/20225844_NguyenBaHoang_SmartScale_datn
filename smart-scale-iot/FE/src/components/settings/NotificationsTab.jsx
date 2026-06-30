@@ -49,7 +49,7 @@ export const NotificationsTab = () => {
           <Icon name="mail" className="text-gray-400" />
           <div>
             <p className="text-gray-900 dark:text-white font-medium text-sm">{t('notif.emailOnWeigh')}</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs">{t('notif.comingSoon')}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs">{t('notif.emailOnWeighDesc')}</p>
           </div>
         </div>
         <input type="checkbox" className="toggle toggle-primary" checked={enabled} disabled={saving} onChange={toggle} />

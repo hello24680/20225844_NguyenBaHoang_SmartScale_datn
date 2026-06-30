@@ -1,9 +1,6 @@
-# ============================================
-# ROOT .gitignore for Smart Scale IoT Project
-# ============================================
-
 # ===== Environment Variables =====
 .env
+.env.*
 .env.local
 .env.development.local
 .env.test.local
@@ -48,6 +45,9 @@ logs/
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+
+# Firmware secrets
+esp32/Smart_scale_esp32/include/constants.h
 
 # ===== Testing & Coverage =====
 coverage/
@@ -96,10 +96,18 @@ prisma/migrations/**/*.sql
 
 # ===== Per-user local files =====
 .codegraph/
+.claude/
+.agents/
+.mcp.json
+skills-lock.json
 
-# ===== Internal notes / drafts (không push) =====
+# ===== Astah =====
+*.asta.lock
 docs/review/
 docs/hardware/
+docs/test/
+docs/MIMO_Scale_Schematic.pdf
+docs/astah_diagram.asta
 
 # Keep these files
 !.gitignore

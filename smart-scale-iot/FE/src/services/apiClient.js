@@ -6,17 +6,17 @@ const instance = axios.create({ baseURL: BASE_URL });
 
 // Đính Bearer token vào mọi request nếu có trong localStorage
 instance.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = getAuthToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// 401 → xoá token cục bộ; PrivateRoute sẽ redirect /login khi user state bị clear
+// 401 → xoá token cục bộ; PrivateRoute redirect /login khi user state bị clear
 instance.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('token');
+      setAuthToken(null);
     }
     return Promise.reject(err);
   }
@@ -41,13 +41,14 @@ export const apiClient = {
 export const apiClientRaw = {
   get:    (endpoint, opts)        => instance.get(endpoint, opts).then((r) => r.data),
   post:   (endpoint, body, opts)  => instance.post(endpoint, body, opts).then((r) => r.data),
-  put:    (endpoint, body, opts)  => instance.put(endpoint, body, opts).then((r) => r.data),
   delete: (endpoint, opts)        => instance.delete(endpoint, opts).then((r) => r.data),
 };
 
-export const setAuthToken = (token) => {
-  if (token) localStorage.setItem('token', token);
-  else localStorage.removeItem('token');
+// remember=true → localStorage (nhớ qua tắt trình duyệt); false → sessionStorage (hết phiên là đăng xuất)
+export const setAuthToken = (token, remember = true) => {
+  localStorage.removeItem('token');
+  sessionStorage.removeItem('token');
+  if (token) (remember ? localStorage : sessionStorage).setItem('token', token);
 };
 
-export const getAuthToken = () => localStorage.getItem('token');
+export const getAuthToken = () => localStorage.getItem('token') || sessionStorage.getItem('token');

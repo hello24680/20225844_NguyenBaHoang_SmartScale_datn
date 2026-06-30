@@ -11,15 +11,19 @@ export const AccountTab = () => {
   const { t } = usePreferences();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [pwd, setPwd] = useState('');
+  const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const close = () => { setOpen(false); setPwd(''); };
+  const phrase = t('acct.confirmPhrase');
+  const matched = confirmText.trim() === phrase; // khớp CHÍNH XÁC (phân biệt hoa/thường + dấu)
+
+  const close = () => { setOpen(false); setConfirmText(''); };
 
   const confirmDelete = async () => {
+    if (!matched) return;
     setBusy(true);
     try {
-      await userService.deleteAccount(pwd);
+      await userService.deleteAccount();
       toast.success(t('acct.deletedToast'));
       await logout();
       navigate('/login');
@@ -40,13 +44,21 @@ export const AccountTab = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={close}>
           <div className="bg-white dark:bg-[#111618] rounded-xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-800" onClick={e => e.stopPropagation()}>
             <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{t('acct.confirmTitle')}</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('acct.confirmDesc')}</p>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('acct.password')}</label>
-            <input type="password" autoFocus value={pwd} onChange={e => setPwd(e.target.value)}
-              className="w-full px-3 py-2 mb-4 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#0e1214] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{t('acct.confirmDesc')}</p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('acct.typeExact')}</p>
+            {/* select-none + chặn paste: buộc gõ tay */}
+            <p className="select-none mb-2 rounded-lg border border-dashed border-red-300 px-3 py-2 text-center font-medium text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300">
+              {phrase}
+            </p>
+            <input
+              type="text" autoFocus value={confirmText}
+              onChange={e => setConfirmText(e.target.value)}
+              onPaste={e => e.preventDefault()}
+              className="w-full px-3 py-2 mb-4 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#0e1214] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
             <div className="flex justify-end gap-2">
               <button onClick={close} className="btn btn-ghost btn-sm">{t('common.cancel')}</button>
-              <button onClick={confirmDelete} disabled={busy || !pwd} className="btn btn-error btn-sm">{busy ? t('acct.deleting') : t('acct.deletePermanent')}</button>
+              <button onClick={confirmDelete} disabled={busy || !matched} className="btn btn-error btn-sm">{busy ? t('acct.deleting') : t('acct.deletePermanent')}</button>
             </div>
           </div>
         </div>

@@ -1,11 +1,9 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { User, ImageIcon, UploadCloud, X } from 'lucide-react';
 import { usePreferences } from '../../hooks/usePreferences';
 
-// Giới hạn cạnh dài (px) để nén — tránh base64 phình DB
 const MAX_DIM = { avatar: 400, cover: 1280 };
 
-// Đọc file ảnh → resize bằng canvas → trả dataURL base64 (JPEG q=0.85)
 const fileToDataUrl = (file, maxDim) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onerror = () => reject(new Error('read'));

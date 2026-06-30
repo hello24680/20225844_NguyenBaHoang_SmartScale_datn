@@ -1,20 +1,3 @@
-/*
- * =====================================================================
- * ESP32 Smart Scale - Main Application (Simplified)
- * =====================================================================
- * Features:
- * - HX711 Load Cell for weight measurement
- * - OLED Display 128x64 SH1106 1.3" (driven by U8g2, multi-page system)
- * - State-machine weighing: confirm -> tare countdown -> weigh -> display
- *
- * Process:
- * 1. User confirms via Serial ('w' or Enter) or BT3 (future)
- * 2. System shows 5-second countdown to clear scale
- * 3. After countdown, system tares (sets zero)
- * 4. User places item on scale, system reads stable weight
- * 5. Weight displays on OLED (COMPLETE page) + Serial + MQTT publish
- */
-
 #include <Arduino.h>
 #include "constants.h"
 #include "scale_sensor.h"
@@ -23,9 +6,8 @@
 #include "buttons.h"
 #include "device_config.h"
 
-// Set to 0 to disable WiFi / MQTT / web server (hardware bring-up mode)
-// Set to 1 for full system (network + cloud + web UI)
-#define ENABLE_NETWORK 1   // 01/06: brownout truoc day do nguon USB yeu -> dung pin du phong/nguon khoe la het. Bat lai mang.
+// 0 = hardware bring-up (tat WiFi/MQTT/web), 1 = full system
+#define ENABLE_NETWORK 1  
 
 #if ENABLE_NETWORK
   #include "wifi_config.h"
@@ -62,9 +44,10 @@ static uint32_t stepoff_since = 0;       // moc weight ve gan-0 (debounce reset)
 static uint32_t idle_drift_since = 0;    // moc idle drift (auto-zero)
 bool g_ask_stepoff = false;              // -> OledContext.ask_stepoff
 
-// HX711 fault counter (incremented when not_ready, only checked in IDLE)
+// HX711 fault detection (chi check khi IDLE): is_ready() chop false la binh thuong, phai mat HAN nhieu giay moi bao loi
 static uint8_t hx711_fault_count = 0;
 static uint32_t last_fault_check = 0;
+static const uint8_t HX711_FAULT_LIMIT = 15;  // ~15s confirmed-down moi bao loi
 
 // Device ID thuc tu device_config (MAC-based) — set 1 lan trong setup()
 static String g_device_id;
@@ -105,7 +88,7 @@ void setup() {
   // Cache device id thuc (MAC-based) tu device_config cho OLED/context
   g_device_id = device_get_config().deviceId;
 
-  // Show WELCOME page (auto -> IDLE after 3s)
+  // Show WELCOME page (auto -> IDLE after 15s, xu ly trong oled_render)
   OledContext welcome_ctx = {};
   welcome_ctx.device_id = g_device_id.c_str();
   oled_update_context(welcome_ctx);
@@ -129,6 +112,7 @@ void setup() {
     DeviceConfig cfg = device_get_config();
     scale_apply_calibration(cfg.caliFactor);
     scale_apply_offset(cfg.offset);
+    scale_tare();   // lay moc 0 that luc boot (can rong) -> lan can dau da dung
   }
 
 #if ENABLE_NETWORK
@@ -152,7 +136,7 @@ void setup() {
   Serial.println("  'q' - Enter AP config mode");
   Serial.print("  Web Interface: http://"); Serial.println(wifi_get_ip());
 #endif
-  Serial.println("  BT2 tap=re-weigh / hold 3s=tare | BT3 tap=page / hold 5s=AP");
+  Serial.println("  BT2 tap=on/offline / hold 5s=reboot | BT3 tap=page / hold 5s=AP (tap in AP=exit)");
   Serial.println("---------------------------------------\n");
 }
 
@@ -164,6 +148,13 @@ void loop() {
 
 #if ENABLE_NETWORK
   wifi_tick();      // state machine non-blocking (STA/RECONNECT/OFFLINE/AP)
+  if (wifi_is_ap()) {
+    // AP config mode: CHỈ phục vụ portal (wifi_tick lo DNS+web) + render — bỏ qua cân/HX711 cho màn AP ổn định
+    if (bt3_tapped()) { Serial.println("[BT3] tap -> exit AP (reboot)"); delay(150); ESP.restart(); }
+    update_oled_context_live();
+    oled_render();
+    return;
+  }
   if (wifi_is_connected()) {
     wifi_handle_weigh_server();
     mqtt_loop();
@@ -173,9 +164,26 @@ void loop() {
 
   handle_serial_input();
 
-  // BT2: tap = can lai (override), giu 3s = tare
-  if (bt2_tapped())       start_weighing();
-  if (bt2_long_pressed()) { scale_tare(); Serial.println("[BT2] long-press -> tare"); }
+  // BT2: tap nhanh = toggle Online/Offline · giữ >0.8s = hiện progress khởi động · đủ 5s = reboot · nhả sớm = huỷ
+  if (bt2_hold_ms() > 800 && current_state == W_IDLE
+      && oled_current_page() != OLED_BT2_HOLDING) {
+    oled_set_page(OLED_BT2_HOLDING);
+  }
+  if (bt2_tapped() && current_state == W_IDLE) {
+    if (oled_current_page() == OLED_BT2_HOLDING) {
+      oled_set_page(OLED_IDLE);                       // giữ rồi nhả trước 5s -> huỷ
+    }
+#if ENABLE_NETWORK
+    else {
+      wifi_set_offline(!wifi_is_forced_offline());    // tap nhanh -> toggle online/offline
+    }
+#endif
+  }
+  if (bt2_long_pressed()) {
+    Serial.println("[BT2] long-press -> reboot");
+    delay(200);
+    ESP.restart();
+  }
 
   if (raw_debug_active && current_state == W_IDLE) {
     static unsigned long last_raw_print = 0;
@@ -351,9 +359,17 @@ void process_state_machine() {
           oled_set_page(OLED_IDLE);
           Serial.println("[Weighing] Stepped off -> IDLE (ready)");
         }
-      } else {                                   // con nguoi dung
+      } else {                                   // con tai tren can
         stepoff_since = 0;
         if (now - occupied_since >= OCCUPIED_PROMPT_MS) g_ask_stepoff = true;
+        // Tai ket cau/false-trigger khong roi qua COMPLETE_RECOVER_MS -> auto re-tare + IDLE (chong khoa)
+        if (now - occupied_since >= COMPLETE_RECOVER_MS) {
+          scale_tare();
+          g_ask_stepoff = false;
+          current_state = W_IDLE;
+          oled_set_page(OLED_IDLE);
+          Serial.println("[Weighing] COMPLETE stuck -> auto re-tare -> IDLE");
+        }
       }
       break;
   }
@@ -363,8 +379,7 @@ void process_state_machine() {
 // OLED HELPERS
 // =====================================================================
 
-// Update live context (weight, wifi, battery) moi loop
-// OLED chi re-render khi den refresh interval hoac dirty flag set.
+// Update live context (weight, wifi, battery) moi loop — OLED chi re-render khi den interval/dirty
 void update_oled_context_live() {
   OledContext c = {};
 
@@ -385,12 +400,13 @@ void update_oled_context_live() {
 #if ENABLE_NETWORK
   c.wifi_connected = (WiFi.status() == WL_CONNECTED);
   c.wifi_rssi = c.wifi_connected ? WiFi.RSSI() : -127;
-  // Fix: WiFi.SSID() tra String tam -> .c_str() dangling. Giu trong static buffer.
+  // WiFi.SSID() tra String tam -> .c_str() dangling; giu trong static buffer
   static String s_ssid;
   if (c.wifi_connected) { s_ssid = WiFi.SSID(); c.wifi_ssid = s_ssid.c_str(); }
   else                  { c.wifi_ssid = NULL; }
   c.local_ip = WiFi.localIP();
   c.buffered_count = buffer_pending();
+  c.manual_offline = wifi_is_forced_offline();
 #else
   c.wifi_connected = false;
   c.wifi_rssi = -127;
@@ -398,9 +414,10 @@ void update_oled_context_live() {
   c.local_ip = IPAddress(0, 0, 0, 0);
 #endif
 
-  // BT3 holding progress (cho trang OLED_BT3_HOLDING)
-  if (current_state == W_IDLE && bt3_hold_ms() > 800) {
-    uint32_t held = bt3_hold_ms();
+  // Hold progress (BT2 khoi dong / BT3 AP) — chung stable_count, chỉ 1 nút giữ tại 1 thời điểm
+  uint32_t held = bt3_hold_ms();
+  if (held == 0) held = bt2_hold_ms();
+  if (current_state == W_IDLE && held > 800) {
     c.stable_count = (held / 1000 > 5) ? 5 : (uint8_t)(held / 1000);
   }
 
@@ -436,7 +453,16 @@ void handle_bt3_nav() {
   }
 }
 
-// HX711 fault detection — chi check khi dang IDLE (tranh false positive khi WEIGHING busy)
+// Xac nhan HX711 that su mat: 6 lan is_ready()=false suot ~300ms (loc blip giua cac mau/nhieu)
+static bool hx711_confirmed_down() {
+  for (int i = 0; i < 6; i++) {
+    if (scale_is_ready_check()) return false;  // con doc duoc -> khong phai loi
+    delay(50);
+  }
+  return true;  // 6 lan / ~300ms deu khong ready
+}
+
+// Chi check khi IDLE (tranh false positive); can HX711_FAULT_LIMIT giay lien tiep mat han moi bao ERROR
 void check_hx711_fault() {
   if (current_state != W_IDLE) return;
 
@@ -444,18 +470,18 @@ void check_hx711_fault() {
   if (now - last_fault_check < 1000) return;
   last_fault_check = now;
 
-  if (!scale_is_ready_check()) {
-    hx711_fault_count++;
-    if (hx711_fault_count >= 3 && oled_current_page() != OLED_ERROR) {
+  if (hx711_confirmed_down()) {
+    if (hx711_fault_count < 0xFF) hx711_fault_count++;
+    if (hx711_fault_count >= HX711_FAULT_LIMIT && oled_current_page() != OLED_ERROR) {
       OledContext err = {};
       err.error_code = "E01_HX711";
       err.device_id = g_device_id.c_str();
       oled_update_context(err);
       oled_set_page(OLED_ERROR);
-      Serial.println("[Scale] HX711 fault detected -> ERROR page");
+      Serial.println("[Scale] HX711 fault confirmed -> ERROR page");
     }
   } else {
-    if (hx711_fault_count >= 3 && oled_current_page() == OLED_ERROR) {
+    if (oled_current_page() == OLED_ERROR) {
       Serial.println("[Scale] HX711 recovered -> IDLE");
       oled_set_page(OLED_IDLE);
     }

@@ -1,12 +1,4 @@
-/**
- * MQTT Worker — entry point.
- * Tiến trình độc lập với Express:
- *   - Connect MQTT broker
- *   - Subscribe scale_v1/+/data
- *   - Dispatch theo data.type → handlers.js
- *
- * Chạy: npm run worker (production) hoặc npm run dev:worker (nodemon)
- */
+// MQTT Worker (tiến trình riêng, chạy: npm run worker) — subscribe scale_v1/+/data
 
 require('dotenv').config();
 const mqtt = require('mqtt');
@@ -61,9 +53,8 @@ client.on('message', async (topic, message) => {
       case 'wifi_ack':     return await handleWifiAck(data);
       case 'device_log':   return await handleDeviceLog(data);
       case 'heartbeat':    return await handleHeartbeat(data);
-      case 'config_data':  return await handleConfigData(data); // legacy boot snapshot
+      case 'config_data':  return await handleConfigData(data);
       default:
-        // Backward compat: packet không có "type" mà có "weight" → coi như weight
         if (data.weight !== undefined) return await handleWeight(data);
         console.warn('[Worker] Unknown type:', data.type);
     }

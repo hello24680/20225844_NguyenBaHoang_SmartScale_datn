@@ -67,8 +67,7 @@ model Device {
   wifiSyncedAt       DateTime? @map("wifi_synced_at") @db.Timestamp(6)
   wifiSyncFailed     Boolean   @default(false) @map("wifi_sync_failed")
 
-  // QR rotation — admin có thể đổi mã claim để revoke QR cũ.
-  // null = chưa rotate (public access, backward compat). Set = required k=secret match.
+  // QR rotation — null = chưa rotate (cho qua), set = bắt buộc k khớp; admin đổi để revoke QR cũ
   claimSecret    String?   @map("claim_secret") @db.VarChar(64)
   claimRotatedAt DateTime? @map("claim_rotated_at") @db.Timestamp(6)
 

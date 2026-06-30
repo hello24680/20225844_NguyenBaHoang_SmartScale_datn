@@ -22,7 +22,7 @@ export const formatWeight = (value, unit = 'kg') => {
   return unit === 'kg' ? value.toFixed(2) : (value * 2.20462).toFixed(2);
 };
 
-// Format date for display (locale theo ngôn ngữ FE: 'vi-VN' / 'en-US')
+// Format date for display
 export const formatDate = (timestamp, locale = 'en-US') => {
   return new Date(timestamp).toLocaleDateString(locale, {
     year: 'numeric',
@@ -31,7 +31,7 @@ export const formatDate = (timestamp, locale = 'en-US') => {
   });
 };
 
-// Format time for display (locale theo ngôn ngữ FE)
+// Format time for display
 export const formatTime = (timestamp, locale = 'en-US') => {
   return new Date(timestamp).toLocaleTimeString(locale, {
     hour: '2-digit',

@@ -1,30 +1,17 @@
-/*
- * =====================================================================
- * ESP32 Smart Scale - Hardware Constants
- * =====================================================================
- * Pin definitions and calibration constants for HX711 load cell
- * and OLED display (Simplified version)
- */
+// ESP32 Smart Scale - Hardware Constants (TEMPLATE)
+// SETUP: cp include/constants.example.h include/constants.h → điền WiFi + MQTT credentials thật.
 
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 
 // ===== HX711 LOAD CELL PINS =====
-// Hardware schematic (ESP32-WROOM-32):
-//   DT       -> GPIO 25
-//   SCK      -> GPIO 26
-//   PW_HX711 -> GPIO 4  (HIGH = power on HX711, LOW = sleep)
-//
-// Note: GPIO 5 is a strapping pin (affects SDIO boot mode) so the power-enable
-// line uses GPIO 4 instead. HX711 + 4 loadcells draw ~5 mA, well under the
-// 20 mA per-pin ESP32 limit.
+// Power-enable uses GPIO 4 (GPIO 5 is a strapping pin); HX711 + 4 loadcells ~5 mA < 20 mA/pin limit
 #define HX711_DOUT_PIN      25      // Data pin from HX711
 #define HX711_SCK_PIN       26      // Clock pin to HX711
 #define HX711_PWR_PIN       4       // Power-enable pin (HIGH = on, LOW = sleep)
 
 // ===== OLED DISPLAY I2C =====
-// Hardware verified 25/05/2026: chip SH1106 1.3" (chip family SH110X), 128x64.
-// Driven by U8g2 lib via U8G2_SH1106_128X64_NONAME_F_HW_I2C constructor.
+// Chip SH1106 1.3" 128x64 — driven by U8g2 (U8G2_SH1106_128X64_NONAME_F_HW_I2C)
 #define OLED_SDA_PIN        21      // I2C Data pin
 #define OLED_SCL_PIN        22      // I2C Clock pin
 #define OLED_ADDRESS        0x3C    // I2C address (0x78 8-bit = 0x3C 7-bit; try 0x3D if not working)
@@ -38,18 +25,18 @@
 #define CALIBRATION_FACTOR  20498.12f
 
 // ===== WIFI FALLBACK CONFIGURATION =====
-// Used when WiFi config fails or as backup
-#define DEFAULT_WIFI_SSID       "HoangLap"   // Replace with your WiFi SSID
-#define DEFAULT_WIFI_PASSWORD   "19042004"  // Replace with your WiFi password
+// Used when WiFi config fails or as backup. ĐIỀN WiFi của bạn:
+#define DEFAULT_WIFI_SSID       "YOUR_WIFI_SSID"       // <-- điền SSID
+#define DEFAULT_WIFI_PASSWORD   "YOUR_WIFI_PASSWORD"   // <-- điền mật khẩu WiFi
 
 // ===== MQTT BROKER CONFIGURATION =====
-#define MQTT_BROKER             "broker.hivemq.com" // HiveMQ public broker
-#define MQTT_PORT               1883                 // MQTT port (1883 for non-SSL)
+#define MQTT_BROKER             "mqtt.toolhub.app"     // broker host
+#define MQTT_PORT               1883                   // MQTT port (1883 for non-SSL)
+#define MQTT_USERNAME           "YOUR_MQTT_USERNAME"   // <-- điền username MQTT
+#define MQTT_PASSWORD           "YOUR_MQTT_PASSWORD"   // <-- điền mật khẩu MQTT
 
 // ===== WEIGHING SETTINGS =====
-#define TARE_COUNTDOWN_SEC  5           // Countdown time for user to clear scale (5 seconds)
 #define WEIGHT_SAMPLES      10          // Number of samples to average for each reading (increased for stability)
-#define STABILIZATION_TIME  3000        // Time to wait for scale stabilization after placing item (ms)
 
 // ===== AUTO-DETECT WEIGHING (F-CORE-01) =====
 #define WEIGHT_THRESHOLD_KG    0.5f     // ngưỡng phát hiện có vật/người (cũng = MIN hợp lệ)

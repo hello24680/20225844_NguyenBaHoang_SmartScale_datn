@@ -10,30 +10,33 @@ info:
     ## Kiến trúc
     ```
     FE (React) ──HTTPS REST──► BE Express (process A)
-    ESP32 ──MQTT TCP──► HiveMQ broker ◄──MQTT TCP── BE Worker (process B)
+    ESP32 ──MQTT TCP──► mqtt.toolhub.app ◄──MQTT TCP── BE Worker (process B)
                                    │
                           PostgreSQL (Prisma) ◄── A & B share
     ```
     - 2 process Node độc lập: **Express** (REST) + **Worker** (MQTT subscriber → DB).
     - Auth: JWT trong header `Authorization: Bearer <token>` (lưu localStorage ở FE).
-    - Tất cả endpoint mount qua prefix **`/api/v1`**. Trừ `/auth/*` và `/claim/availability` đều cần đăng nhập.
+    - Tất cả endpoint mount qua prefix **`/api/v1`**. Public (không cần đăng nhập): `/auth/*`, `/claim/availability`, `/public/board/*`. Còn lại đều cần đăng nhập.
 
     ---
-    ## MQTT (HiveMQ public broker)
-    - Broker: `broker.hivemq.com` — TCP **1883** (ESP32 + BE Worker), WS **8000** (dự phòng FE; FE hiện KHÔNG còn dùng MQTT).
-    - Payload luôn JSON. QoS 0 (PubSubClient). `{deviceId}` = MAC (hex 12 ký tự).
+    ## MQTT
+    - Broker: `mqtt.toolhub.app` — TCP **1883**, **YÊU CẦU auth** (user `hoangnb`). ESP32 + BE Worker kết nối. FE KHÔNG còn dùng MQTT (đã chuyển sang poll REST).
+    - Payload luôn JSON. ESP32 publish QoS 0 (PubSubClient); BE publish cmd QoS 1. `{deviceId}` = MAC (hex 12 ký tự).
 
     ### Topic 1 — `scale_v1/{deviceId}/data`  (ESP32 → broker → BE Worker sub `scale_v1/+/data`)
     Phân biệt qua field `type`:
     | type | payload | xử lý ở Worker |
     |---|---|---|
-    | `weight` | `{type,deviceId,weight,weightStatus,seq,offlineSec?}` | check claim ticket còn hạn → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket; `seq`+`@@unique([deviceId,seq])` chống trùng khi replay offline; `offlineSec` để backdate lượt cân offline |
-    | `config_ack` | `{type,deviceId,success,message}` | success → set `config_synced_at`, clear `config_pending_since`; fail → log |
-    | `wifi_ack` | `{type,deviceId,success,message}` | success → set `wifi_synced_at`, clear pending; fail → `wifi_sync_failed=true` + log |
-    | `device_log` | `{type,deviceId,level,message}` | INSERT device_logs |
-    | `heartbeat` | `{type,deviceId,rssi,uptimeSec}` | UPDATE devices.lastSeen + status='online' + rssi + uptime_sec |
+    | `weight` | `{type,deviceId,weight,weightStatus,seq?,offlineSec?}` | tra claim ticket còn hạn → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket; `seq`+`@@unique([deviceId,seq])` chống trùng khi replay offline; `offlineSec` để backdate lượt cân offline; lượt LIVE có userId + stable → gửi email kết quả (best-effort) |
+    | `config_ack` | `{type,deviceId,success,message?}` | success → set `config_synced_at`, clear `config_pending_since`; fail → log |
+    | `wifi_ack` | `{type,deviceId,success,ssid?,reason?,revertedTo?}` | success → set `wifi_synced_at`, clear pending; fail (rollback) → `wifi_sync_failed=true` + log "rollback to {revertedTo}: {reason}" |
+    | `device_log` | `{type,deviceId,level,message,code?}` | INSERT device_logs (`code` → tiền tố `[code]`) |
+    | `heartbeat` | `{type,deviceId,rssi?,uptime?}` | UPDATE devices.lastSeen + status='online' + rssi + uptime_sec (payload dùng `uptime`, lưu cột `uptime_sec`) |
+    | `config_data` | `{type,deviceId,name,caliFactor,offset}` | **(legacy)** boot snapshot từ ESP32 cũ → upsert device |
 
-    ### Topic 2 — `scale_v1/{deviceId}/cmd`  (BE → broker → ESP32 sub)
+    > Backward-compat: packet KHÔNG có `type` mà có `weight` → Worker coi như `weight`.
+
+    ### Topic 2 — `scale_v1/{deviceId}/cmd`  (BE Express publish → broker → ESP32 sub)
     BE publish khi admin đổi config/wifi (FE KHÔNG publish):
     | action | payload |
     |---|---|
@@ -64,6 +67,8 @@ info:
 servers:
   - url: http://localhost:6767/api/v1
     description: Local dev (Express)
+  - url: https://api.toolhub.app/scale/api/v1
+    description: Production (server thầy — nginx proxy /scale → :6767)
 
 tags:
   - name: Auth
@@ -76,6 +81,8 @@ tags:
     description: Hồ sơ + đổi mật khẩu + xoá tài khoản
   - name: Claim
     description: Claim-first — quét QR, giữ chỗ 30s, gán lượt cân cho user
+  - name: Public Board
+    description: Bảng dữ liệu cân công khai (TV cổng trường) — KHÔNG cần đăng nhập, chỉ field ẩn danh
   - name: Admin
     description: Analytics + cấu hình thiết bị (yêu cầu role admin)
 
@@ -138,10 +145,10 @@ security:
 
 paths:
   # ─────────────── AUTH ───────────────
-  /auth/register:
+  /auth/send-register-code:
     post:
       tags: [Auth]
-      summary: Đăng ký tài khoản
+      summary: Gửi mã OTP 4 số xác thực email đăng ký (hết hạn 5 phút, tối đa 3 lần/15 phút)
       security: []
       requestBody:
         required: true
@@ -149,14 +156,31 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password, name]
+              required: [email]
+              properties: { email: { type: string, format: email } }
+      responses:
+        '200': { description: Đã gửi mã tới email }
+        '400': { description: Email sai định dạng / đã được đăng ký / vượt giới hạn gửi }
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Đăng ký tài khoản (cần mã OTP từ /auth/send-register-code)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name, code]
               properties:
-                email: { type: string }
+                email: { type: string, format: email }
                 password: { type: string, minLength: 6 }
                 name: { type: string }
+                code: { type: string, description: Mã OTP 4 số đã gửi tới email }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '400': { description: Email đã tồn tại / dữ liệu sai }
+        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { description: Email đã tồn tại / dữ liệu sai / mã OTP sai hoặc hết hạn }
   /auth/login:
     post:
       tags: [Auth]
@@ -246,10 +270,14 @@ paths:
   /weights:
     get:
       tags: [Weights]
-      summary: Lịch sử cân (admin → tất cả · user → của mình)
+      summary: Lịch sử cân — phân trang + lọc server-side (admin → tất cả · user → của mình)
       parameters:
         - { name: limit, in: query, schema: { type: integer, default: 50 } }
         - { name: offset, in: query, schema: { type: integer, default: 0 } }
+        - { name: status, in: query, schema: { type: string, enum: [stable, unstable] } }
+        - { name: from, in: query, description: 'Mốc bắt đầu (epoch ms, >=)', schema: { type: integer } }
+        - { name: to, in: query, description: 'Mốc kết thúc (epoch ms, <)', schema: { type: integer } }
+        - { name: q, in: query, description: 'Lọc theo số kg (làm tròn xuống → [floor, floor+1))', schema: { type: number } }
       responses:
         '200':
           description: OK
@@ -259,13 +287,17 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
-                  data: { type: array, items: { $ref: '#/components/schemas/WeightRecord' } }
-  /weights/latest:
+                  data:
+                    type: object
+                    properties:
+                      rows: { type: array, items: { $ref: '#/components/schemas/WeightRecord' } }
+                      total: { type: integer }
+  /weights/stats:
     get:
       tags: [Weights]
-      summary: Lượt cân mới nhất (cùng filter rule)
+      summary: Thống kê toàn tập của chủ sở hữu (admin → toàn DB · user → của mình)
       responses:
-        '200': { description: OK }
+        '200': { description: 'OK — data: { total, max, min, newest }' }
   /weights/{id}:
     delete:
       tags: [Weights]
@@ -335,18 +367,9 @@ paths:
   /users/me:
     delete:
       tags: [Users]
-      summary: Xoá tài khoản (verify mật khẩu trong body)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [password]
-              properties: { password: { type: string } }
+      summary: Xoá tài khoản (xác nhận bằng gõ câu phía client — không gửi body)
       responses:
         '200': { description: Đã xoá (UserInfo+Ticket cascade; WeightRecord.userId→NULL) }
-        '400': { description: Sai mật khẩu }
 
   # ─────────────── CLAIM ───────────────
   /claim/availability:
@@ -395,6 +418,36 @@ paths:
       responses:
         '200': { description: '{ claimed, weight, timestamp } | { claimed:false, expiresIn } | { expired:true }' }
 
+  # ─────────────── PUBLIC BOARD (công khai, không auth) ───────────────
+  /public/board/recent:
+    get:
+      tags: [Public Board]
+      summary: N lượt cân mới nhất của thiết bị board (TV cổng trường) — công khai, ẩn danh
+      description: |
+        deviceId lấy từ env `PUBLIC_BOARD_DEVICE_ID` phía server (KHÔNG nhận từ query).
+        Chỉ trả field an toàn (id/weight/status/timestamp) — KHÔNG có userId/deviceId.
+        Nếu env chưa set → trả `{ success:true, data:[], note }`.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  count: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        weight: { type: number }
+                        status: { type: string, enum: [stable, unstable] }
+                        timestamp: { type: string, format: date-time }
+
   # ─────────────── ADMIN (requireAuth + requireAdmin) ───────────────
   /admin/stats/overview:
     get:
@@ -426,12 +479,13 @@ paths:
   /admin/activity:
     get:
       tags: [Admin]
-      summary: Nhật ký thao tác/sự kiện gần nhất (device_logs)
+      summary: Nhật ký thao tác/sự kiện (device_logs), phân trang server-side → data = { rows, total }
       parameters:
         - { name: deviceId, in: query, required: false, schema: { type: string } }
-        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
       responses:
-        '200': { description: OK }
+        '200': { description: 'OK — data: { rows: DeviceLog[], total: integer }' }
   /admin/devices/{id}:
     get:
       tags: [Admin]
@@ -456,7 +510,7 @@ paths:
                 caliFactor: { type: number }
                 offset: { type: integer }
       responses:
-        '200': { description: 'Đã lưu (pending tới khi ESP32 gửi config_ack)' }
+        '202': { description: 'Đã lưu (pending tới khi ESP32 gửi config_ack)' }
   /admin/devices/{id}/wifi:
     post:
       tags: [Admin]
@@ -474,7 +528,7 @@ paths:
                 ssid: { type: string }
                 password: { type: string }
       responses:
-        '200': { description: 'Đã gửi (pending wifi_ack)' }
+        '202': { description: 'Đã gửi (pending wifi_ack)' }
   /admin/devices/{id}/rotate-qr:
     post:
       tags: [Admin]

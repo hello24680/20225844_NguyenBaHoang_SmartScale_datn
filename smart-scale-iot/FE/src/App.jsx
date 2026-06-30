@@ -2,42 +2,38 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { Sidebar } from './components/Sidebar';
+import { AppErrorBoundary } from './components/ErrorBoundary';
 import { Icon } from './components/Icon';
+import { SmartScaleMark } from './components/SmartScaleLogo';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { PreferencesProvider } from './contexts/PreferencesContext';
 import { useAuth } from './hooks/useAuth';
 import { usePreferences } from './hooks/usePreferences';
 import { weightService } from './services/weightService';
-import { deviceService } from './services/deviceService';
 
 const POLL_INTERVAL_MS = 60000; // 1 phút (nút "Làm mới" để cập nhật ngay khi cần)
+const CHROMELESS_PATHS = ['/board']; // trang full màn hình (TV)
 
 function AppContent() {
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
 
-  // Auto-close mobile drawer khi route change (kể cả programmatic navigate khi logout)
+  // Auto-close mobile drawer khi route change
   useEffect(() => {
     const checkbox = document.getElementById('main-drawer');
     if (checkbox) checkbox.checked = false;
   }, [location.pathname]);
 
   const [history, setHistory] = useState([]);
-  const [deviceInfo, setDeviceInfo] = useState({
-    deviceId: '', name: '', status: 'Offline', lastSync: 0, caliFactor: 0, offset: 0
-  });
   const [lastUpdated, setLastUpdated] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const { unit, setUnit } = usePreferences();
 
-  // 1 nguồn dữ liệu = DB (không còn MQTT FE). currentRecord = lượt mới nhất (history[0]).
   const loadData = async () => {
     try {
       const historyData = await weightService.getHistory();
       setHistory(historyData);
-      const deviceData = await deviceService.getInfo();
-      setDeviceInfo(deviceData);
       setLastUpdated(Date.now());
     } catch (error) {
       console.error('[App] Error loading data from BE:', error);
@@ -73,7 +69,6 @@ function AppContent() {
   const routesProps = {
     currentRecord,
     history,
-    deviceInfo,
     unit,
     setUnit,
     lastUpdated,
@@ -82,8 +77,8 @@ function AppContent() {
     onDataChange: loadData,
   };
 
-  // Chưa login: route system tự render LoginPage/RegisterPage (public)
-  if (!user) {
+  // Chưa login HOẶC trang chromeless (/board cho TV) → render bare, KHÔNG Sidebar
+  if (!user || CHROMELESS_PATHS.includes(location.pathname)) {
     return <AppRoutes {...routesProps} />;
   }
 
@@ -99,7 +94,10 @@ function AppContent() {
           <label htmlFor="main-drawer" className="btn btn-square btn-ghost" aria-label="Open menu">
             <Icon name="menu" />
           </label>
-          <h1 className="text-base font-semibold text-gray-900 dark:text-white">Smart Scale</h1>
+          <div className="flex items-center gap-2">
+            <SmartScaleMark className="text-primary" size={22} />
+            <h1 className="text-base font-semibold text-gray-900 dark:text-white">Smart Scale</h1>
+          </div>
           <div className="w-10" aria-hidden="true"></div>
         </header>
 
@@ -121,11 +119,13 @@ function AppContent() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <AuthProvider>
         <PreferencesProvider>
           <ToastProvider>
-            <AppContent />
+            <AppErrorBoundary>
+              <AppContent />
+            </AppErrorBoundary>
           </ToastProvider>
         </PreferencesProvider>
       </AuthProvider>

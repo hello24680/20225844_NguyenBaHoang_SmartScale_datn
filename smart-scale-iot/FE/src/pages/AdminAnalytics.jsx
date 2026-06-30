@@ -9,6 +9,8 @@ import { WeightDistributionChart } from '../components/admin/WeightDistributionC
 import { DeviceHealthCard } from '../components/admin/DeviceHealthCard';
 import { RecentActivityTable } from '../components/admin/RecentActivityTable';
 
+const ACT_PAGE_SIZE = 10;   // số dòng/trang Recent Activity
+
 export const AdminAnalytics = () => {
   const toast = useToast();
   const { t } = usePreferences();
@@ -18,7 +20,9 @@ export const AdminAnalytics = () => {
   const [dist, setDist] = useState([]);
   const [devices, setDevices] = useState([]);
   const [selDevice, setSelDevice] = useState('');
-  const [activity, setActivity] = useState([]);
+  const [activity, setActivity] = useState([]);   // rows của trang hiện tại
+  const [actTotal, setActTotal] = useState(0);     // tổng device_logs thật (theo filter)
+  const [actPage, setActPage] = useState(1);
   const [actFilter, setActFilter] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -28,13 +32,14 @@ export const AdminAnalytics = () => {
       adminService.getWeightTrend(7),
       adminService.getWeightDistribution(),
       adminService.listDevices(),
-      adminService.getActivity({ limit: 50 }),
+      adminService.getActivity({ limit: ACT_PAGE_SIZE, offset: 0 }),
     ]).then(([ov, tr, di, dv, ac]) => {
       setOverview(ov);
       setTrend(tr);
       setDist(di);
       setDevices(dv);
-      setActivity(ac);
+      setActivity(ac.rows);
+      setActTotal(ac.total);
       if (dv[0]) setSelDevice(dv[0].deviceId);
     }).catch(() => toast.error(t('analytics.loadFailed')))
       .finally(() => setLoading(false));
@@ -48,12 +53,17 @@ export const AdminAnalytics = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
-  // Lọc activity theo device
+  // Đổi filter device → về trang 1
+  const onActFilter = (v) => { setActFilter(v); setActPage(1); };
+
+  // Activity phân trang server-side
   useEffect(() => {
     if (loading) return;
-    adminService.getActivity({ ...(actFilter && { deviceId: actFilter }), limit: 50 }).then(setActivity).catch(() => {});
+    adminService.getActivity({ ...(actFilter && { deviceId: actFilter }), limit: ACT_PAGE_SIZE, offset: (actPage - 1) * ACT_PAGE_SIZE })
+      .then(({ rows, total }) => { setActivity(rows); setActTotal(total); })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actFilter]);
+  }, [actFilter, actPage]);
 
   if (loading) {
     return <div className="flex justify-center py-20"><span className="loading loading-spinner loading-lg text-primary" /></div>;
@@ -78,7 +88,16 @@ export const AdminAnalytics = () => {
         <div className="lg:col-span-1"><DeviceHealthCard devices={devices} selected={selDevice} onSelect={setSelDevice} /></div>
       </div>
 
-      <RecentActivityTable rows={activity} devices={devices} deviceFilter={actFilter} onFilter={setActFilter} />
+      <RecentActivityTable
+        rows={activity}
+        total={actTotal}
+        currentPage={actPage}
+        itemsPerPage={ACT_PAGE_SIZE}
+        onPageChange={setActPage}
+        devices={devices}
+        deviceFilter={actFilter}
+        onFilter={onActFilter}
+      />
     </div>
   );
 };

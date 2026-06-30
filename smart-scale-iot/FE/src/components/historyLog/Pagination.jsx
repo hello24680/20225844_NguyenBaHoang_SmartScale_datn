@@ -1,4 +1,3 @@
-import React from 'react';
 import { usePreferences } from '../../hooks/usePreferences';
 
 export const Pagination = ({

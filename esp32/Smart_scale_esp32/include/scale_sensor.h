@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * Scale Sensor Module - Header
- * =====================================================================
- * Functions-based HX711 load cell management
- * Handles weight reading and tare operations
- */
+// Scale Sensor Module — HX711 load cell: weight reading + tare
 
 #ifndef SCALE_SENSOR_H
 #define SCALE_SENSOR_H
@@ -18,9 +12,6 @@ bool scale_init();
 
 // Tare the scale (reset to zero)
 void scale_tare();
-
-// Get current weight reading
-float scale_get_weight();
 
 // Đọc cân với N mẫu, KHÔNG in debug (poll auto-detect: N=1; chốt số: N=WEIGHT_SAMPLES)
 float scale_get_weight_n(uint8_t samples);

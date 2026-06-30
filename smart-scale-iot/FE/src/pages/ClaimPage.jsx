@@ -4,13 +4,9 @@ import { useAuth } from '../hooks/useAuth';
 import { usePreferences } from '../hooks/usePreferences';
 import { claimService } from '../services/claimService';
 import { Icon } from '../components/Icon';
+import { SmartScaleMark } from '../components/SmartScaleLogo';
 import { convertWeightUnit, formatWeight } from '../utils/weightHandlers';
 import CountdownTimer from '../components/common/CountdownTimer';
-
-/**
- * ClaimPage — public route /claim/:deviceId
- * State machine (phase): checking | busy | ready | reserved | claimed | expired | error
- */
 
 const AVAILABILITY_POLL_MS = 1000;
 const STATUS_POLL_MS = 2000;
@@ -32,7 +28,7 @@ export const ClaimPage = () => {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
-  // Poll /availability mỗi 1s khi phase ∈ {checking, busy}
+  // Poll /availability mỗi 1s khi phase
   useEffect(() => {
     if (!['checking', 'busy'].includes(phase)) return;
 
@@ -63,7 +59,7 @@ export const ClaimPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, deviceId, k]);
 
-  // Poll /status mỗi 2s khi phase = reserved
+  // Poll /status mỗi 2s khi phase
   useEffect(() => {
     if (phase !== 'reserved' || !ticket) return;
     let cancelled = false;
@@ -279,7 +275,7 @@ function ClaimShell({ children }) {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0e1214] p-4">
       <div className="w-full max-w-md bg-white dark:bg-[#111618] rounded-xl shadow-xl border border-gray-200 dark:border-gray-800 p-6 sm:p-8 text-center">
         <div className="flex items-center justify-center gap-2 mb-6">
-          <div className="bg-primary/10 p-2 rounded-lg"><Icon name="scale" className="text-primary" size={22} /></div>
+          <div className="bg-primary/10 p-2 rounded-lg"><SmartScaleMark className="text-primary" size={22} /></div>
           <span className="text-lg font-bold text-gray-900 dark:text-white">Smart Scale</span>
         </div>
         {children}

@@ -1,14 +1,14 @@
 const express = require('express');
-const { getWeights, getLatest, deleteWeight } = require('../controllers/weightDataController');
+const { getWeights, getWeightStats, deleteWeight } = require('../controllers/weightDataController');
 const { requireAdmin } = require('../middlewares/auth.middleware');
 
 const router = express.Router();
 
-// GET /api/weights - Get weight list (50 latest)
+// GET /api/weights - danh sách cân (phân trang + lọc server-side) → { rows, total }
 router.get('/', getWeights);
 
-// GET /api/weights/latest - Get latest weight
-router.get('/latest', getLatest);
+// GET /api/weights/stats - thống kê tổng/max/min/mới nhất theo tập của chủ sở hữu
+router.get('/stats', getWeightStats);
 
 // DELETE /api/weights/:id - chỉ admin (dọn rác/sửa dữ liệu); user xem read-only
 router.delete('/:id', requireAdmin, deleteWeight);

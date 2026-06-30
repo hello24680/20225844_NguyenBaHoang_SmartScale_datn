@@ -1,10 +1,10 @@
 import { apiClientRaw } from './apiClient';
 
-// Wrap claim REST endpoints — không unwrap (BE trả các shape khác nhau cho từng endpoint).
+// Wrap claim REST endpoints
 const PREFIX = '/api/v1/claim';
 
 export const claimService = {
-  // `k` = QR secret (optional, required nếu device đã rotate)
+  // `k` = QR secret
   getAvailability: (deviceId, k)          => apiClientRaw.get(`${PREFIX}/availability`, { params: { deviceId, k } }),
   reserve:         (deviceId, k)          => apiClientRaw.post(`${PREFIX}/reserve`, { deviceId, k }),
   cancel:          ()                     => apiClientRaw.delete(`${PREFIX}/reserve`),

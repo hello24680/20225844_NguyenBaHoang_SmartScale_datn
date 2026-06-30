@@ -1,18 +1,10 @@
-/**
- * MQTT Worker — Message handlers (v4).
- * 5 type chính:
- *   - "weight"      → check claim ticket → INSERT weight_record (userId từ ticket hoặc null) → DELETE ticket sau khi consume
- *   - "config_ack"  → ESP32 đã apply config thành công → clear configPendingSince, set configSyncedAt
- *   - "wifi_ack"    → success: clear pending + set synced. fail (rollback): set wifiSyncFailed + log
- *   - "device_log"  → INSERT vào device_logs
- *   - "heartbeat"   → UPDATE devices.lastSeen + status='online'
- *
- * Backward compat: vẫn giữ "config_data" (boot snapshot từ ESP32 cũ).
- */
+// MQTT message handlers — type: weight (ticket→record), config_ack, wifi_ack (rollback)
+// device_log, heartbeat (lastSeen/online); config_data legacy
 
 const prisma = require('../config/prisma.client');
 const { deviceService } = require('../services');
 const { DEFAULT_CALI_FACTOR } = require('../config/constants');
+const { notifyWeighIn } = require('./notifier');
 
 // ─── WEIGHT ────────────────────────────────────────────────────────────────────
 const handleWeight = async (data) => {
@@ -28,7 +20,7 @@ const handleWeight = async (data) => {
     return;
   }
 
-  // Auto-create device lần đầu thấy (DB-authoritative cho name/cali/offset).
+  // Auto-create device lần đầu thấy
   await prisma.device.upsert({
     where: { deviceId },
     update: { lastSeen: new Date(), status: 'online' },
@@ -47,19 +39,17 @@ const handleWeight = async (data) => {
     ? new Date(Date.now() - offlineSec * 1000)
     : new Date();
 
-  // ─── REPLAY (record offline có seq): guest + idempotent theo (deviceId, seq) ───
   const isReplay = seq !== undefined && seq !== null;
   if (isReplay) {
     await prisma.weightRecord.upsert({
       where: { deviceId_seq: { deviceId, seq } },
-      update: {},                       // đã có → bỏ qua (chống trùng khi replay lặp)
+      update: {},                      
       create: { deviceId, weight: w, status: weightStatus || 'stable', userId: null, seq, timestamp },
     });
     console.log(`[Worker] Weight (offline replay seq=${seq}) ${weight}kg ← ${deviceId} guest`);
     return;
   }
 
-  // ─── LIVE: tra ticket → userId; create + consume ticket trong 1 transaction ───
   const ticket = await prisma.claimTicket.findFirst({
     where: { deviceId, expiresAt: { gt: new Date() } },
     orderBy: { expiresAt: 'desc' },
@@ -77,6 +67,13 @@ const handleWeight = async (data) => {
   console.log(
     `[Worker] Weight saved ${weight}kg ← ${deviceId} (userId=${userId ?? 'guest'}, claimed=${!!ticket})`
   );
+
+  const status = weightStatus || 'stable';
+  if (userId && status === 'stable') {
+    notifyWeighIn(userId, w, timestamp).catch((e) =>
+      console.error('[Worker] notifyWeighIn failed:', e.message)
+    );
+  }
 };
 
 // ─── CONFIG ACK ────────────────────────────────────────────────────────────────
@@ -99,7 +96,7 @@ const handleConfigAck = async (data) => {
   console.log(`[Worker] config_ack OK ${deviceId}`);
 };
 
-// ─── WIFI ACK (with rollback support) ──────────────────────────────────────────
+// ─── WIFI ACK ──────────────────────────────────────────
 const handleWifiAck = async (data) => {
   const { deviceId, success, ssid, reason, revertedTo } = data;
   if (!deviceId) return;
@@ -131,7 +128,7 @@ const handleDeviceLog = async (data) => {
   const { deviceId, level, message, code } = data;
   if (!deviceId || !message) return;
 
-  // Compose message: include code prefix nếu có
+  // Compose message: include code prefix
   const composedMessage = code ? `[${code}] ${message}` : message;
 
   await prisma.deviceLog.create({
@@ -154,13 +151,13 @@ const handleHeartbeat = async (data) => {
       ...(data.uptime !== undefined && { uptimeSec: parseInt(data.uptime) }),
     },
   });
-  // Verbose log only at uptime % 600s (≈ mỗi 10 heartbeat) để đỡ noise
+
   if (data.uptime && data.uptime % 600 < 60) {
     console.log(`[Worker] heartbeat ${deviceId} uptime=${data.uptime}s rssi=${data.rssi}`);
   }
 };
 
-// ─── CONFIG DATA (legacy — boot snapshot) ──────────────────────────────────────
+// ─── CONFIG DATA ──────────────────────────────────────
 const handleConfigData = async (data) => {
   const { deviceId, name, caliFactor, offset } = data;
   if (!deviceId) return;
@@ -181,5 +178,5 @@ module.exports = {
   handleWifiAck,
   handleDeviceLog,
   handleHeartbeat,
-  handleConfigData, // legacy
+  handleConfigData,
 };

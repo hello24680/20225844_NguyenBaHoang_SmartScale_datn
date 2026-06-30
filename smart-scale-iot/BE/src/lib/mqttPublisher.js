@@ -1,11 +1,5 @@
-/**
- * MQTT Publisher (Express-side).
- * Express process MQTT publish-only — KHÔNG subscribe (worker tách process subscribe).
- * Dùng để admin REST endpoint trigger cmd cho ESP32:
- *   - update_config / update_wifi / restart / factory_reset / sync_config_from_db
- *
- * Best-effort: nếu broker không reachable, publishCmd() trả false (caller có thể quyết định cách xử lý).
- */
+// MQTT publisher phía Express — publish-only cmd cho ESP32 (subscribe do worker);
+// best-effort: broker không reachable → publishCmd() trả false cho caller xử lý.
 
 const mqtt = require('mqtt');
 const { MQTT } = require('../config/constants');

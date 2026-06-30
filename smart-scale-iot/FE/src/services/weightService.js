@@ -1,30 +1,44 @@
 import { apiClient } from './apiClient';
 
-// GET latest weight
-const getLatest = async () => {
-  const data = await apiClient.get('/api/v1/weights/latest');
-  return {
-    id: data.id,
-    weight: parseFloat(data.weight),
-    status: data.status,
-    timestamp: new Date(data.timestamp).getTime(),
-  };
+// Chuẩn hoá 1 bản ghi từ BE → shape FE (weight số, timestamp ms)
+const mapRecord = (item) => ({
+  id: item.id,
+  weight: parseFloat(item.weight),
+  status: item.status,
+  timestamp: new Date(item.timestamp).getTime(),
+});
+
+// Dashboard/App: 50 lượt gần nhất
+const getHistory = async () => {
+  const res = await apiClient.get('/api/v1/weights');
+  return res.rows.map(mapRecord);
 };
 
-// GET weight history (BE default limit=50; truyền limit/offset nếu cần phân trang sau)
-const getHistory = async () => {
-  const dataList = await apiClient.get('/api/v1/weights');
-  return dataList.map(item => ({
-    id: item.id,
-    weight: parseFloat(item.weight),
-    status: item.status,
-    timestamp: new Date(item.timestamp).getTime(),
-  }));
+// History Log: 1 trang theo filter server-side. rangeDays>0 → from = mốc (now - days).
+const getHistoryPage = async ({ page = 1, limit = 10, status, rangeDays, q } = {}) => {
+  const params = new URLSearchParams({ limit: String(limit), offset: String((page - 1) * limit) });
+  if (status && status !== 'all') params.set('status', status);
+  if (rangeDays && rangeDays > 0) params.set('from', String(Date.now() - rangeDays * 86400000));
+  if (q && q.trim()) params.set('q', q.trim());
+  const res = await apiClient.get(`/api/v1/weights?${params.toString()}`);
+  return { rows: res.rows.map(mapRecord), total: res.total };
 };
+
+// Lấy mọi bản ghi trong cửa sổ [from, to) cho biểu đồ Dashboard theo kỳ (tuần/tháng).
+const getRange = async ({ from, to } = {}) => {
+  const params = new URLSearchParams({ limit: '5000' });
+  if (from) params.set('from', String(from));
+  if (to) params.set('to', String(to));
+  const res = await apiClient.get(`/api/v1/weights?${params.toString()}`);
+  return res.rows.map(mapRecord);
+};
+
+// Thống kê toàn tập của chủ sở hữu
+const getWeightStats = async () => apiClient.get('/api/v1/weights/stats');
 
 // DELETE 1 record
 const deleteWeight = async (id) => {
   return await apiClient.delete(`/api/v1/weights/${id}`);
 };
 
-export const weightService = { getLatest, getHistory, deleteWeight };
+export const weightService = { getHistory, getHistoryPage, getRange, getWeightStats, deleteWeight };

@@ -3,7 +3,6 @@ import { createContext, useState, useCallback } from 'react';
 
 export const ToastContext = createContext(null);
 
-// Map tường minh (để Tailwind JIT quét được literal class — KHÔNG nối chuỗi động).
 const TYPE_CLASS = {
   success: 'alert-success',
   error: 'alert-error',
@@ -26,7 +25,6 @@ export const ToastProvider = ({ children }) => {
     if (duration > 0) setTimeout(() => remove(id), duration);
   }, [remove]);
 
-  // API ổn định cho page: toast.success(msg) / .error / .info / .warning
   const toast = {
     success: (m, d) => push('success', m, d),
     error:   (m, d) => push('error', m, d),

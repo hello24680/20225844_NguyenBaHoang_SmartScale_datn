@@ -4,9 +4,7 @@ import { adminService } from '../../services/adminService';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useToast } from '../../hooks/useToast';
 
-/**
- * QrCard — hiển thị QR claim URL + nút tải SVG / copy link / đổi mã.
- */
+// QrCard — hiển thị QR claim URL + nút tải SVG / copy link / đổi mã.
 export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotated }) {
   const { t } = usePreferences();
   const toast = useToast();
@@ -15,9 +13,10 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
 
   if (!deviceId) return null;
 
+  const appRoot = `${window.location.origin}${import.meta.env.BASE_URL}`;
   const url = claimSecret
-    ? `${window.location.origin}/claim/${deviceId}?k=${claimSecret}`
-    : `${window.location.origin}/claim/${deviceId}`;
+    ? `${appRoot}claim/${deviceId}?k=${claimSecret}`
+    : `${appRoot}claim/${deviceId}`;
   const qrDomId = `qr-${deviceId}`;
 
   const handleDownload = () => {
@@ -63,7 +62,7 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
     <div className="bg-white dark:bg-[#111618] rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-5 sm:p-6 max-w-sm">
       <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('qr.title')}</h3>
 
-      {/* QR (nền trắng để quét tốt) */}
+      {/* QR */}
       <div className="bg-white rounded-xl border border-gray-200 p-4 flex justify-center">
         <QRCode id={qrDomId} value={url} size={220} />
       </div>
@@ -101,7 +100,7 @@ export default function QrCard({ deviceId, claimSecret, claimRotatedAt, onRotate
 
       <hr className="my-4 border-gray-200 dark:border-gray-800" />
 
-      {/* Đổi mã (ít dùng → kiểu outline cảnh báo nhẹ) */}
+      {/* Đổi mã */}
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('qr.rotateDesc')}</p>
       <button
         onClick={handleRotate}

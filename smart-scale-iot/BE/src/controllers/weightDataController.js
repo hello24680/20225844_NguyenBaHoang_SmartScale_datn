@@ -4,25 +4,26 @@ const prisma = require('../config/prisma.client');
 // Helper: admin xem hết, user chỉ xem của mình
 const ownerFilter = (req) => req.user?.role === 'admin' ? undefined : req.user?.id;
 
-// GET /api/v1/weights?limit=&offset=
+// GET /api/v1/weights?limit=&offset=&status=&from=&to=&q=  → { rows, total }
 const getWeights = async (req, res, next) => {
   try {
-    const limit = parseInt(req.query.limit) || 50;
-    const offset = parseInt(req.query.offset) || 0;
     const data = await weightDataService.getWeights({
       userId: ownerFilter(req),
-      limit,
-      offset
+      limit: parseInt(req.query.limit) || 50,
+      offset: parseInt(req.query.offset) || 0,
+      status: req.query.status,
+      from: req.query.from,
+      to: req.query.to,
+      q: req.query.q,
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
 };
 
-// GET /api/v1/weights/latest
-const getLatest = async (req, res, next) => {
+// GET /api/v1/weights/stats → { total, max, min, newest } theo tập của chủ sở hữu
+const getWeightStats = async (req, res, next) => {
   try {
-    const data = await weightDataService.getLatestWeight({ userId: ownerFilter(req) });
-    res.json({ success: true, data });
+    res.json({ success: true, data: await weightDataService.getWeightStats({ userId: ownerFilter(req) }) });
   } catch (err) { next(err); }
 };
 
@@ -39,4 +40,4 @@ const deleteWeight = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-module.exports = { getWeights, getLatest, deleteWeight };
+module.exports = { getWeights, getWeightStats, deleteWeight };

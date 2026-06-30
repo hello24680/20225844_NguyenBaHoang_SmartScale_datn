@@ -1,46 +1,25 @@
-/**
- * Claim ticket service — claim-first mechanism (v4).
- *
- * Flow:
- *   1. FE check availability (public).
- *   2. User login + reserve → tạo ticket TTL 30s.
- *   3. User bước lên cân trong 30s → Worker handleWeight tìm ticket → assign userId → DELETE ticket.
- *   4. FE poll status → thấy claimed → hiện "Đã lưu".
- *
- * Edge cases:
- *   - User A đang giữ ticket, user B reserve cùng device → 409 device_busy.
- *   - User A đổi ý → DELETE /reserve → ticket xoá ngay.
- *   - Ticket hết hạn trước khi cân → record = guest (userId null), không "cơ hội 2".
- */
-
 const prisma = require('../config/prisma.client');
 const { maskEmail } = require('../utils/maskEmail');
 
 const CLAIM_TICKET_TTL_SEC = 30;
-const RECENT_CLAIMED_WINDOW_MS = 60_000; // status: nhìn lùi 60s để tìm record vừa claim
+const RECENT_CLAIMED_WINDOW_MS = 60_000;
 
-/**
- * Verify QR secret cho rotation.
- * - Device chưa rotate (claimSecret null) → cho qua (backward compat).
- * - Device đã rotate → required match k.
- * Trả { ok, reason? }.
- */
+// Verify QR secret: claimSecret null (chưa rotate)
 const verifyClaimSecret = async (deviceId, k) => {
   const device = await prisma.device.findUnique({
     where: { deviceId },
     select: { claimSecret: true },
   });
   if (!device) return { ok: false, reason: 'device_not_found' };
-  // null = chưa rotate, cho qua
+  // null = chưa rotate
   if (!device.claimSecret) return { ok: true };
   // Đã rotate → required match
   if (!k || k !== device.claimSecret) return { ok: false, reason: 'invalid_qr' };
   return { ok: true };
 };
 
-// GET /availability — public (kèm secret check nếu device đã rotate)
+// GET /availability — public
 const getAvailability = async (deviceId, k) => {
-  // Verify QR secret
   const verify = await verifyClaimSecret(deviceId, k);
   if (!verify.ok) {
     return { available: false, error: verify.reason };
@@ -63,13 +42,13 @@ const getAvailability = async (deviceId, k) => {
   };
 };
 
-// POST /reserve — requireAuth (kèm secret check)
+// POST /reserve
 const reserve = async (userId, deviceId, k) => {
   // 0. Verify QR secret
   const verify = await verifyClaimSecret(deviceId, k);
   if (!verify.ok) return { success: false, error: verify.reason };
 
-  // 1. Check device có đang busy bởi user khác?
+  // 1. Check device có đang busy
   const active = await prisma.claimTicket.findFirst({
     where: { deviceId, expiresAt: { gt: new Date() }, NOT: { userId } },
   });
@@ -113,7 +92,7 @@ const getStatus = async (userId, ticketId, deviceId) => {
     };
   }
 
-  // 2. Ticket đã gone → tìm record của user vừa claim trong window 60s
+  // 2. Ticket đã gone
   const recent = await prisma.weightRecord.findFirst({
     where: { userId, deviceId },
     orderBy: { timestamp: 'desc' },

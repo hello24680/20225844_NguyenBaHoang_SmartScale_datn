@@ -1,10 +1,4 @@
-/*
- * =====================================================================
- * OLED Display Module - U8g2 + Page System
- * =====================================================================
- * SH1106 1.3" 128x64 driven via U8g2. Multi-page state machine.
- * Render functions live in oled_screens.cpp (pure, stateless).
- */
+// OLED Display — SH1106 1.3" 128x64 via U8g2, multi-page state machine (render: oled_screens.cpp)
 #ifndef OLED_DISPLAY_H
 #define OLED_DISPLAY_H
 
@@ -24,6 +18,7 @@ enum OledPage {
   OLED_INFO,       // toggle Idle <-> Info via BT3 tap
   OLED_AP_CONFIG,  // override khi vao AP mode
   OLED_BT3_HOLDING,// giu BT3 -> progress 5s vao AP
+  OLED_BT2_HOLDING,// giu BT2 -> progress 5s khoi dong (reboot)
   OLED_ERROR       // override khi HX711 fail / WiFi fail keo dai
 };
 
@@ -41,6 +36,7 @@ struct OledContext {
   IPAddress local_ip;
   bool ask_stepoff;              // true => COMPLETE hiện "Moi buoc xuong"
   int buffered_count;            // số record offline chưa gửi (hiện ở IDLE)
+  bool manual_offline;           // true = ép offline thủ công (BT2) → hiện nhãn riêng
 };
 
 // =========================================================================
@@ -56,9 +52,6 @@ void oled_render();
 
 // Update context fields (call from main.cpp loop)
 void oled_update_context(const OledContext& ctx);
-
-// Force next render bat ke refresh timer
-void oled_mark_dirty();
 
 // Page hien tai (cho main.cpp doc khi xu ly BT3)
 OledPage oled_current_page();

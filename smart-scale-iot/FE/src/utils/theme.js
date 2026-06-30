@@ -1,5 +1,4 @@
-// Theme helper — 'light' | 'dark' | 'system'. dark mode áp bằng class .dark trên <html>
-// (index.css đã map @custom-variant dark → .dark). Persist localStorage key 'theme'.
+// Theme 'light'|'dark'|'system' — áp class .dark trên <html>, persist localStorage 'theme'.
 
 const THEME_KEY = 'theme';
 
@@ -10,7 +9,7 @@ const prefersDark = () =>
     ? window.matchMedia('(prefers-color-scheme: dark)').matches
     : false;
 
-export const resolveTheme = (theme) =>
+const resolveTheme = (theme) =>
   theme === 'system' ? (prefersDark() ? 'dark' : 'light') : theme;
 
 export const applyTheme = (theme) => {
@@ -19,5 +18,5 @@ export const applyTheme = (theme) => {
   return resolved;
 };
 
-// Gọi sớm trong main.jsx (trước render) để tránh nhấp nháy (FOUC).
+// Gọi sớm trong main.jsx (trước render) để tránh nhấp nháy.
 export const bootstrapTheme = () => applyTheme(getStoredTheme());

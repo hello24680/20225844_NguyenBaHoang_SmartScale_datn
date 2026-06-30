@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { authService } from '../services/authService';
 import { useToast } from '../hooks/useToast';
 import { usePreferences } from '../hooks/usePreferences';
+import { AuthBackdrop } from '../components/board/AuthBackdrop';
 
 export const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
@@ -29,7 +30,7 @@ export const ForgotPasswordPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0e1214] p-4">
+    <AuthBackdrop className="flex items-center justify-center p-4">
       <div className="card w-full max-w-md bg-white dark:bg-[#111618] shadow-xl border border-gray-200 dark:border-gray-800">
         <div className="card-body">
           <div className="flex items-center gap-3 mb-4">
@@ -73,6 +74,6 @@ export const ForgotPasswordPage = () => {
           </p>
         </div>
       </div>
-    </div>
+    </AuthBackdrop>
   );
 };

@@ -1,5 +1,4 @@
-// Rate limiter in-memory đơn giản (đủ cho đồ án — reset khi restart server).
-// Mỗi key có 1 "bucket": đếm số lần trong cửa sổ thời gian windowMs.
+// Rate limiter in-memory (reset khi restart server) — mỗi key 1 bucket đếm số lần trong windowMs
 const buckets = new Map();
 
 // Trả về true nếu CÒN lượt (cho phép), false nếu đã vượt giới hạn.
